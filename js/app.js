@@ -79,7 +79,7 @@ const ICONS={
   max:'<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>'
 };
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
-const logo=(s=30)=>`<svg width="${s}" height="${s}" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#2BA597"/><path d="M15 8v14M8 15h14" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/></svg>`;
+const logo=(s=30)=>`<svg width="${s}" height="${s}" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#17707E"/><path d="M15 8v14M8 15h14" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/></svg>`;
 
 /* ---------- utilitários ---------- */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -569,7 +569,7 @@ function vHist(){
 function vTV(){
   const [a,...r]=S.chamadas.filter(c=>c.d===hoje());
   return head('Tela da sala de espera','Esta tela fica na TV. Mostra só o primeiro nome e a inicial do sobrenome.',`<button type="button" class="btn" data-act="tela">${ic('max')} Tela cheia</button>`)+
-    `<div class="tv" id="tv"><div class="tv-top"><span>${esc(S.clinica.nome)}</span><b style="font-size:40px">${fmt(now())}</b></div><div class="tv-grid">${a?`<section class="tv-now" aria-live="polite"><span style="font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:#A9E6DE;font-weight:700">Chamando agora</span><span class="nome">${esc(a.nome)}</span><span style="font-size:clamp(26px,3.5vw,40px);font-weight:700">${esc(a.sala)}</span><span style="font-size:22px;color:#D3ECE8">${esc(a.prof)}</span></section>`:`<section class="tv-now"><span style="font-size:clamp(28px,4vw,44px);font-weight:700">Bem-vindo!</span><span style="font-size:22px;color:#D3ECE8">Aguarde, você será chamado por esta tela.</span></section>`}<section class="tv-hist"><span style="font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--tv-muted);font-weight:700">Últimas chamadas</span>${r.slice(0,4).map(c=>`<div><span><b>${esc(c.nome)}</b><small>${esc(c.sala)}</small></span><span style="color:var(--tv-muted)">${fmt(c.hora)}</span></div>`).join('')}</section></div></div>`;
+    `<div class="tv" id="tv"><div class="tv-top"><span>${esc(S.clinica.nome)}</span><b style="font-size:40px">${fmt(now())}</b></div><div class="tv-grid">${a?`<section class="tv-now" aria-live="polite"><span style="font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:#BFE6EC;font-weight:700">Chamando agora</span><span class="nome">${esc(a.nome)}</span><span style="font-size:clamp(26px,3.5vw,40px);font-weight:700">${esc(a.sala)}</span><span style="font-size:22px;color:#D6E6F5">${esc(a.prof)}</span></section>`:`<section class="tv-now"><span style="font-size:clamp(28px,4vw,44px);font-weight:700">Bem-vindo!</span><span style="font-size:22px;color:#D6E6F5">Aguarde, você será chamado por esta tela.</span></section>`}<section class="tv-hist"><span style="font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--tv-muted);font-weight:700">Últimas chamadas</span>${r.slice(0,4).map(c=>`<div><span><b>${esc(c.nome)}</b><small>${esc(c.sala)}</small></span><span style="color:var(--tv-muted)">${fmt(c.hora)}</span></div>`).join('')}</section></div></div>`;
 }
 
 /* ---------- Configurações ---------- */

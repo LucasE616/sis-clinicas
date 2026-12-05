@@ -1,32 +1,27 @@
 /* Layout: menu curto à esquerda (barra inferior no celular) + uma tarefa por tela, botões grandes, linguagem de balcão */
+/* Identidade visual: base clara, verde-azulado (petróleo) como destaque e azul-marinho no menu e nos detalhes escuros.
+   O tema claro é o padrão em todos os aparelhos; o escuro só entra com data-theme="dark". */
 :root{
-  --bg:#F3F6F6; --surface:#FFFFFF; --surface-2:#F6F9F9; --line:#DCE4E5; --line-2:#ECF1F1;
-  --fg:#13232A; --muted:#51626A; --accent:#0D6B63; --accent-hover:#0A5650; --accent-fg:#FFFFFF; --accent-soft:#E0F1EE;
-  --nav-bg:#11252A; --nav-fg:#C6D6D9; --nav-active:#21444A; --nav-strong:#FFFFFF; --nav-muted:#93A9AD;
-  --ok-bg:#DCEFE0; --ok-fg:#1D6631; --warn-bg:#FBE8C4; --warn-fg:#6A4100; --bad-bg:#F7DADA; --bad-fg:#8C1C1C;
-  --info-bg:#DCE7F7; --info-fg:#1B4A89; --neutral-bg:#E6EBED; --neutral-fg:#3B4850; --acc-bg:#CDEAE4; --acc-fg:#0A544E;
-  --bubble-in:#FFFFFF; --bubble-out:#D5EFE5; --bubble-out-line:#B3DDCB; --chat-bg:#E9EFEC; --note-bg:#FFF4CF;
-  --overlay:rgba(10,25,30,.5); --shadow:0 16px 48px rgba(10,25,30,.22);
-  --tv-bg:#0C1C20; --tv-card:#134C47; --tv-item:#15302F; --tv-fg:#FFFFFF; --tv-muted:#A7BCBF;
+  --bg:#F1F6F9; --surface:#FFFFFF; --surface-2:#F5F9FB; --line:#D5E1EA; --line-2:#E7EEF3;
+  --fg:#10233F; --muted:#4F6278; --accent:#17707E; --accent-hover:#125D69; --accent-fg:#FFFFFF; --accent-soft:#E1F1F4;
+  --navy:#0B2545; --navy-2:#13315C;
+  --nav-bg:#0B2545; --nav-fg:#C8D6E8; --nav-active:#173A66; --nav-strong:#FFFFFF; --nav-muted:#8FA6C4;
+  --ok-bg:#DCEFE3; --ok-fg:#1B6334; --warn-bg:#FBE9C6; --warn-fg:#6A4100; --bad-bg:#F7DCDC; --bad-fg:#8C1C1C;
+  --info-bg:#DDE8F7; --info-fg:#1A4782; --neutral-bg:#E5ECF2; --neutral-fg:#36485E; --acc-bg:#D3ECF0; --acc-fg:#0D5763;
+  --bubble-in:#FFFFFF; --bubble-out:#DAF0F2; --bubble-out-line:#B4DDE3; --chat-bg:#E8F1F5; --note-bg:#FFF4CF;
+  --overlay:rgba(11,37,69,.45); --shadow:0 16px 48px rgba(11,37,69,.18);
+  --tv-bg:#0B2545; --tv-card:#17707E; --tv-item:#13315C; --tv-fg:#FFFFFF; --tv-muted:#A9BDD6;
   --f-body:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --f-display:'Bricolage Grotesque','Figtree',system-ui,sans-serif;
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E1618; --surface:#162125; --surface-2:#1B282C; --line:#2B3B41; --line-2:#22323A;
-  --fg:#E3ECEE; --muted:#9CAFB5; --accent:#3BB8A7; --accent-hover:#5CC9BA; --accent-fg:#04221F; --accent-soft:#163A36;
-  --nav-bg:#0A1215; --nav-fg:#B4C6C9; --nav-active:#1C3A3F; --nav-strong:#FFFFFF; --nav-muted:#8197A0;
-  --ok-bg:#17381F; --ok-fg:#A3DDB1; --warn-bg:#45320F; --warn-fg:#F3CF8A; --bad-bg:#451C1C; --bad-fg:#F3B3B3;
-  --info-bg:#1A2C47; --info-fg:#AEC9F0; --neutral-bg:#25333A; --neutral-fg:#C1CED3; --acc-bg:#18403B; --acc-fg:#A6E3D9;
-  --bubble-in:#1D2B30; --bubble-out:#173D35; --bubble-out-line:#23584C; --chat-bg:#111C1F; --note-bg:#3A3013;
-  --overlay:rgba(0,0,0,.6); --shadow:0 16px 48px rgba(0,0,0,.55); color-scheme:dark;
-}}
 :root[data-theme="dark"]{
-  --bg:#0E1618; --surface:#162125; --surface-2:#1B282C; --line:#2B3B41; --line-2:#22323A;
-  --fg:#E3ECEE; --muted:#9CAFB5; --accent:#3BB8A7; --accent-hover:#5CC9BA; --accent-fg:#04221F; --accent-soft:#163A36;
-  --nav-bg:#0A1215; --nav-fg:#B4C6C9; --nav-active:#1C3A3F; --nav-strong:#FFFFFF; --nav-muted:#8197A0;
-  --ok-bg:#17381F; --ok-fg:#A3DDB1; --warn-bg:#45320F; --warn-fg:#F3CF8A; --bad-bg:#451C1C; --bad-fg:#F3B3B3;
-  --info-bg:#1A2C47; --info-fg:#AEC9F0; --neutral-bg:#25333A; --neutral-fg:#C1CED3; --acc-bg:#18403B; --acc-fg:#A6E3D9;
-  --bubble-in:#1D2B30; --bubble-out:#173D35; --bubble-out-line:#23584C; --chat-bg:#111C1F; --note-bg:#3A3013;
+  --bg:#081A30; --surface:#0E2340; --surface-2:#122A4B; --line:#20395E; --line-2:#1A3254;
+  --fg:#E4ECF5; --muted:#9DB1CA; --accent:#4FB7C4; --accent-hover:#6CC6D1; --accent-fg:#04212A; --accent-soft:#123B4C;
+  --nav-bg:#06142A; --nav-fg:#B9C9DD; --nav-active:#163559; --nav-strong:#FFFFFF; --nav-muted:#7F97B6;
+  --ok-bg:#163A26; --ok-fg:#A3DDB5; --warn-bg:#45320F; --warn-fg:#F3CF8A; --bad-bg:#451C1C; --bad-fg:#F3B3B3;
+  --info-bg:#173054; --info-fg:#AEC9F0; --neutral-bg:#1C3252; --neutral-fg:#C1CEDD; --acc-bg:#143F4D; --acc-fg:#A6E0E8;
+  --bubble-in:#132B4C; --bubble-out:#12404E; --bubble-out-line:#1C5868; --chat-bg:#0A1D36; --note-bg:#3A3013;
   --overlay:rgba(0,0,0,.6); --shadow:0 16px 48px rgba(0,0,0,.55); color-scheme:dark;
 }
 *{box-sizing:border-box}

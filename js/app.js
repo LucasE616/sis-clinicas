@@ -225,7 +225,7 @@ function minhaConsulta(){const p=me().id;let a=S.ui.consulta?getAppt(S.ui.consul
 const filaMedico=prof=>S.appts.filter(a=>a.dia===hoje()&&a.prof===prof&&a.status==='chegou').sort((a,b)=>a.chegou-b.chegou);
 
 /* WhatsApp: neste esboço, todas as formas enviam pelo link wa.me (texto pronto) */
-function abrirWa(fone,texto){let d=String(fone||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;try{window.open('https://wa.me/'+d+'?text='+encodeURIComponent(texto),'_blank','noopener');}catch(e){}}
+function abrirWa(fone,texto){if(semInternet()){toast('Sem internet: a mensagem ficou registrada aqui. Envie quando a conexão voltar.','err');return;}let d=String(fone||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;try{window.open('https://wa.me/'+d+'?text='+encodeURIComponent(texto),'_blank','noopener');}catch(e){}}
 function convDoPac(pacId){let c=S.convs.find(x=>x.pac===pacId);if(!c){const p=getPac(pacId);c={id:uid('cv'),pac:pacId,fone:p.cel,ts:Date.now(),msgs:[]};S.convs.push(c);}return c;}
 function wpp(pacId,texto){const p=getPac(pacId);if(!p||!p.consWpp)return null;const c=convDoPac(pacId);c.fone=p.cel;c.msgs.push({tipo:'out',texto,hora:carimbo(),autor:me().nome});c.ts=Date.now();abrirWa(p.cel,texto);return c;}
 function preencher(tpl,a){const p=getPac(a.pac)||{nome:''},c=S.clinica;
@@ -285,7 +285,28 @@ function shell(){
   const dot={whatsapp:nWa,recados:nRec,inicio:nFila};
   const nav=vs.filter(v=>v!=='tv').map(v=>`<button type="button" class="nav-i" data-act="nav" data-v="${v}"${S.ui.view===v?' aria-current="page"':''}>${ic(VIEWS[v][1],22)}<span>${VIEWS[v][0]}</span>${dot[v]?`<span class="dot">${dot[v]}</span>`:''}</button>`).join('');
   const V={inicio:vInicio,consulta:vConsulta,agenda:vAgenda,whatsapp:vWhats,pagamentos:vPag,pacientes:vPacs,recados:vRecados,relatorios:vRel,historico:vHist,config:vConfig,tv:vTV}[S.ui.view];
-  return `<div class="app"><nav class="nav" aria-label="Menu"><div class="brand">${logo()}sis_Clinicas</div>${nav}<div class="nav-user"><b>${esc(me().nome)}</b>${esc(papel(me()))} · ${esc(S.clinica.nome)}<br><button type="button" class="link" data-act="sair">Trocar de usuário</button></div></nav><main class="main"><div class="wrap">${V()}</div></main></div>`;
+  badge(nWa+nRec+nFila);
+  return `<div class="app"><nav class="nav" aria-label="Menu"><div class="brand">${logo()}sis_Clinicas</div>${nav}<div class="nav-user"><b>${esc(me().nome)}</b>${esc(papel(me()))} · ${esc(S.clinica.nome)}<br><button type="button" class="link" data-act="sair">Trocar de usuário</button>${podeInstalar()?'<br><button type="button" class="link" data-act="instalar">Instalar o app</button>':''}</div></nav><main class="main"><div class="wrap">${faixas()}${V()}</div></main></div>`;
+}
+/* ---------- PWA: instalar, sem internet, atalhos, contador no ícone ---------- */
+let pedidoInstalar=null;
+const temNav=typeof navigator!=='undefined';
+const instalado=()=>{try{return (typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches)||(temNav&&navigator.standalone===true);}catch(e){return false;}};
+const ehIOS=()=>temNav&&(/iphone|ipad|ipod/i.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
+const podeInstalar=()=>!instalado()&&(!!pedidoInstalar||ehIOS());
+const semInternet=()=>temNav&&navigator.onLine===false;
+function faixas(){
+  let h='';
+  if(semInternet())h+=`<div class="note warn"><span>${ic('alert')} Sem internet. O esboço continua funcionando com os dados deste aparelho; só o envio pelo WhatsApp precisa de conexão.</span></div>`;
+  if(S.ui.view==='inicio'&&podeInstalar()&&!S.ui.instDispensado)h+=`<div class="note info"><span>${ic('upload')} Instale o sis_Clinicas neste aparelho: ele abre direto, em janela própria, e funciona sem internet.</span><button type="button" class="btn sm primary" data-act="instalar">Instalar o app</button><button type="button" class="btn sm" data-act="instDispensar">Agora não</button></div>`;
+  return h;
+}
+function badge(n){try{if(temNav&&navigator.setAppBadge){if(n>0)navigator.setAppBadge(n).catch(()=>{});else navigator.clearAppBadge().catch(()=>{});}}catch(e){}}
+let atalho=null;
+function aplicarAtalho(){
+  if(!atalho||!me())return;const a=atalho;atalho=null;
+  if(a==='marcar'){S.ui.view='agenda';if(can('agenda.marcar'))wiz({});}
+  else if(views().includes(a))S.ui.view=a;
 }
 const head=(t,p,acts)=>`<div class="head"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>${acts?`<div class="chips">${acts}</div>`:''}</div>`;
 function toastHTML(){const t=S.ui.toast;if(!t)return '';return `<div class="toast ${t.kind==='err'?'err':''}" role="status"><span>${esc(t.msg)}</span>${t.undo?`<button type="button" data-act="desfazer">Desfazer</button>`:''}</div>`;}
@@ -693,7 +714,7 @@ function cfgDados(){
 /* ---------- folhas (janelas) ---------- */
 function sheet(){
   const m=S.ui.sheet;if(!m)return '';
-  const body={agendar:shAgendar,appt:shAppt,receber:shReceber,caixa:shCaixa,abrirCx:shAbrirCx,doc:shDoc,finalizar:shFinalizar,novoPac:shNovoPac,termo:shTermo,nota:shNota}[m.type](m);
+  const body={agendar:shAgendar,appt:shAppt,receber:shReceber,caixa:shCaixa,abrirCx:shAbrirCx,doc:shDoc,finalizar:shFinalizar,novoPac:shNovoPac,termo:shTermo,nota:shNota,instIOS:shInstIOS}[m.type](m);
   return `<div class="overlay" data-act="overlay"><div class="sheet" role="dialog" aria-modal="true">${body}</div></div>`;
 }
 const sh=(t,p)=>`<div class="sheet-h"><div><h2 style="font-size:24px">${t}</h2>${p?`<p>${p}</p>`:''}</div><button type="button" class="x" data-act="fechar" aria-label="Fechar">${ic('x')}</button></div>`;
@@ -828,6 +849,9 @@ A clínica pode voltar a qualquer momento para o envio gratuito (wa.me) ou para 
     <label class="switch"><input id="t-ok" type="checkbox"${m.aceito?' checked':''} data-ch="termoOk"> Li, entendi os riscos e quero ligar a API não oficial</label>
     <button type="button" class="btn danger big full" data-act="termoAceitar"${m.aceito?'':' disabled'}>Ligar API não oficial</button><button type="button" class="btn full" data-act="fechar">Cancelar</button>`;
 }
+function shInstIOS(){
+  return sh('Instalar no iPhone ou iPad','Leva menos de um minuto, pelo Safari.')+`<ol class="passos-ios"><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima), na barra do Safari.</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. O ícone do sis_Clinicas aparece na Tela de Início.</li></ol><p class="muted small">Se estiver em outro navegador, abra este endereço no Safari primeiro.</p><button type="button" class="btn primary big full" data-act="fechar">Entendi</button>`;
+}
 function shNota(m){
   const q=S.pesquisas.find(x=>x.id===m.id);
   return sh('Resposta da pesquisa',esc(pacNome(q.pac))+' · '+esc(curto(profNome(q.prof))))+`<div class="field">Nota de 0 a 10<div class="chips">${Array.from({length:11},(_,i)=>`<button type="button" class="chip" data-act="notaV" data-v="${i}" aria-pressed="${m.nota===i}">${i}</button>`).join('')}</div></div><label class="field">Comentário <span class="hint">opcional</span><textarea id="nt-com" rows="3" data-in="notaCom">${esc(m.comentario||'')}</textarea></label><button type="button" class="btn primary big full" data-act="notaOk"${m.nota==null?' disabled':''}>Registrar resposta</button>`;
@@ -882,7 +906,12 @@ const ACT={
     if(cli.length<2){S.ui.erro='Escreva o nome da clínica.';return;}if(nome.length<3){S.ui.erro='Escreva o seu nome.';return;}
     S.clinica=clinicaBase(cli);const g={id:uid('u'),nome,role:'gestor',espId:'',salaId:'',crm:'',cert:'nenhum',perms:{},descMax:null};S.users.push(g);S.user=g.id;
     S.ui.erro='';S.ui.setup={clinica:'',nome:''};log('Criou a clínica '+cli);toast('Pronto! Agora siga os primeiros passos.');},
-  entrar:x=>{S.user=x.id;Object.assign(S.ui,{view:'inicio',sheet:null,consulta:null,fim:null,pacSel:null,erro:''});log('Entrou no sistema');},
+  entrar:x=>{S.user=x.id;Object.assign(S.ui,{view:'inicio',sheet:null,consulta:null,fim:null,pacSel:null,erro:''});log('Entrou no sistema');aplicarAtalho();},
+  instalar:()=>{
+    if(pedidoInstalar){const p=pedidoInstalar;pedidoInstalar=null;p.prompt();p.userChoice.then(r=>{if(r&&r.outcome==='accepted')toast('Instalando o sis_Clinicas…');render();}).catch(()=>{});return;}
+    if(ehIOS()){S.ui.sheet={type:'instIOS'};return;}
+    toast('Use o menu do navegador: "Instalar sis_Clinicas" ou "Instalar app".');},
+  instDispensar:()=>{S.ui.instDispensado=true;},
   sair:()=>{S.user=null;S.ui.sheet=null;S.ui.view='inicio';},
   /* configurações: clínica */
   cfg:x=>{go('config');S.ui.cfgTab=x.v;S.ui.erro='';},
@@ -1083,7 +1112,8 @@ const ACT={
     if(sel.startsWith('dm:')){const o=sel.slice(3),k=dmKey(S.user,o),d=S.chat.dms[k]||(S.chat.dms[k]={nl:{},msgs:[]});d.msgs.push(msg);d.nl[o]=(d.nl[o]||0)+1;}
     else{const c=S.chat.canais[sel];c.msgs.push(msg);}
     S.ui.recRasc='';S.ui._fundo=true;},
-  tela:()=>{const el=document.getElementById('tv');if(el&&el.requestFullscreen)el.requestFullscreen().catch(()=>{toast('Tela cheia não disponível aqui.','err');render();});}
+  tela:()=>{const el=document.getElementById('tv');if(el&&el.requestFullscreen)el.requestFullscreen().catch(()=>{toast('Tela cheia não disponível aqui.','err');render();});
+    try{if(temNav&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}}
 };
 const cAtual=()=>S.convs.find(z=>z.id===S.ui.conv&&z.msgs.length)||S.convs.filter(c=>c.msgs.length).sort((a,b)=>b.ts-a.ts)[0];
 
@@ -1172,4 +1202,16 @@ let ultimoMin=now();
 setInterval(()=>{const m=now();if(m===ultimoMin)return;ultimoMin=m;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;if(S.ui.sheet)return;render();},15000);
 
 S=load();
+/* atalhos do ícone do app (?abrir=agenda|marcar|whatsapp|tv) */
+try{const q=new URLSearchParams(location.search).get('abrir');if(q){atalho=q;history.replaceState(null,'',location.pathname);}}catch(e){}
+aplicarAtalho();
 render();
+if(typeof window!=='undefined'&&window.addEventListener){
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedidoInstalar=e;render();});
+  window.addEventListener('appinstalled',()=>{pedidoInstalar=null;toast('sis_Clinicas instalado neste aparelho.');render();});
+  window.addEventListener('online',()=>{toast('Conectado de novo.');render();});
+  window.addEventListener('offline',()=>render());
+}
+if(temNav&&'serviceWorker' in navigator&&typeof location!=='undefined'&&location.protocol!=='file:'){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}

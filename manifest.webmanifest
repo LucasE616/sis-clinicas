@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "sis_Clinicas",
+  "short_name": "sis_Clinicas",
+  "description": "Agenda, recepção, consulta, pagamentos e WhatsApp da clínica.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./?origem=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0B2545",
+  "background_color": "#F1F6F9",
+  "categories": ["medical", "business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Agenda", "short_name": "Agenda", "url": "./?abrir=agenda", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Marcar consulta", "short_name": "Marcar", "url": "./?abrir=marcar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "WhatsApp", "short_name": "WhatsApp", "url": "./?abrir=whatsapp", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tela da sala de espera", "short_name": "TV", "url": "./?abrir=tv", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

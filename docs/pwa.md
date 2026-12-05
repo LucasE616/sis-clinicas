@@ -169,6 +169,17 @@ apps/web/
 apps/api/src/modulos/notificacoes/   # chaves VAPID, inscrições, envio (web-push)
 ```
 
-## 12. Primeiro passo possível já
+## 12. O esboço já é PWA (05/12/2026)
 
-O **esboço atual** (HTML, CSS e JS no GitHub Pages) pode virar PWA instalável em pouco tempo: manifest, ícones e um service worker simples. Assim a clínica testa a instalação no PC e no celular antes do sistema definitivo. Ver a Fase 0 do `plano-de-acao.md`.
+O esboço no GitHub Pages já é instalável, para a clínica testar a instalação no PC e no celular antes do sistema definitivo (marco M0 do `plano-de-acao.md`).
+
+| Item | No esboço | No sistema definitivo |
+|---|---|---|
+| Manifest e ícones | `manifest.webmanifest` e `icons/` na raiz, com 4 atalhos | gerados pelo `vite-plugin-pwa` (§3) |
+| Service worker | `sw.js` escrito à mão: **rede primeiro** com cópia em cache para todos os arquivos do app; fontes em cache | Workbox, só a agenda do dia em cache (§4) |
+| Sem internet | funciona **inteiro**, porque os dados ficam no próprio aparelho; só o WhatsApp avisa que precisa de conexão | somente leitura da agenda do dia (§5) |
+| Instalar | convite na tela inicial + "Instalar o app" no menu; passo a passo no iPhone | igual (§7) |
+| Atualização | automática: a versão nova entra na próxima abertura | aviso "Atualizar agora" (§4) |
+| Extras | contador no ícone, tela da TV sempre acesa em tela cheia | igual, mais notificações (§6) |
+
+Ao mudar a lista de arquivos do esboço, aumente `VERSAO` no `sw.js`.

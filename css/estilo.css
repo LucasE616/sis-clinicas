@@ -249,3 +249,6 @@ table.hor input[type=time]:disabled{opacity:.4}
 select.inp{cursor:pointer}
 .paper{white-space:pre-line}
 @media (max-width:900px){.chips.cfg-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chips.cfg-tabs .chip{flex:none}}
+
+/* PWA */
+.passos-ios{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:17px}

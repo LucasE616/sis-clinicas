@@ -4,9 +4,21 @@ Sistema para clínicas médicas: agenda, recepção, consulta (prontuário), pag
 
 > **Primeiro esboço.** Só front-end, em HTML, CSS e JavaScript puro, sem servidor. Os dados ficam salvos **apenas no navegador** (localStorage). Use com dados de teste, não com dados reais de pacientes.
 
-## Como abrir
+## Instalar como app (PWA)
 
-Abra o `index.html` no navegador, ou sirva a pasta com qualquer servidor estático:
+Acesse **https://lucase616.github.io/sis-clinicas/** e instale:
+
+| Aparelho | Como instalar |
+|---|---|
+| Computador (Chrome ou Edge) | botão **Instalar o app** no menu do sistema, ou o ícone de instalar na barra de endereço |
+| Android (Chrome) | botão **Instalar o app**, ou menu ⋮ → **Instalar app** |
+| iPhone/iPad (Safari) | **Compartilhar** → **Adicionar à Tela de Início** (o sistema mostra o passo a passo) |
+
+Instalado, o app abre em janela própria, tem atalhos no ícone (Agenda, Marcar consulta, WhatsApp, Tela da TV) e **funciona sem internet**, porque o esboço guarda os dados no próprio aparelho. Só o envio pelo WhatsApp precisa de conexão.
+
+## Como abrir localmente
+
+Sirva a pasta com qualquer servidor estático (o service worker não funciona abrindo o `index.html` direto do disco):
 
 ```bash
 python -m http.server 5510
@@ -65,10 +77,13 @@ Perfis: **Recepção**, **Médico(a)** e **Gestão**, com permissões editáveis
 ## Estrutura
 
 ```
-index.html        página única
-css/estilo.css    tema claro e escuro
-js/app.js         telas, regras e armazenamento local
-docs/             MVP e arquitetura
+index.html             página única
+manifest.webmanifest   dados do app instalável (nome, ícones, atalhos)
+sw.js                  service worker: cache para funcionar sem internet
+icons/                 ícones do app (192, 512, maskable, iPhone, favicon)
+css/estilo.css         visual: base clara, verde-azulado e marinho
+js/app.js              telas, regras, armazenamento local e recursos de PWA
+docs/                  MVP, arquitetura, PWA e plano de ação
 ```
 
 ## Licença

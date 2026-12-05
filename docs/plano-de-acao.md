@@ -9,7 +9,7 @@ Colocar o **sis_Clinicas como PWA** em uso na clínica piloto, com 2 devs, em sp
 
 | Marco | O que a clínica consegue fazer | Data indicativa |
 |---|---|---|
-| **M0** Esboço instalável | instalar o esboço no PC e no celular e testar com a equipe | 27/11/2026 |
+| **M0** Esboço instalável | instalar o esboço no PC e no celular e testar com a equipe | 27/11/2026 · **entregue em 05/12/2026** |
 | **M1** Base no ar | entrar com senha e 2 etapas, cadastrar equipe e configurações no ambiente de homologação | 04/12/2026 |
 | **M2** Agenda real | marcar, mudar e desmarcar consultas com dados no servidor, em vários PCs ao mesmo tempo | 15/01/2027 |
 | **M3** Recepção e caixa | chegada, sala de espera, painel da TV e caixa completos | 12/02/2027 |
@@ -42,7 +42,7 @@ As datas consideram início em 23/11/2026, pausa de fim de ano de 21/12/2026 a 0
 | 5 | Contatar 1 ou 2 provedores de certificado em nuvem (BirdID, VIDaaS) pedindo acesso à API de testes | Produto | 20/11 |
 | 6 | Pedir ao advogado: termo de tratamento de dados (LGPD), termos de uso e parecer sobre a API não oficial do WhatsApp | Produto | 27/11 |
 | 7 | Definir a **clínica piloto** e agendar a primeira sessão com o esboço | Produto | 27/11 |
-| 8 | Transformar o **esboço em PWA instalável** (manifest, ícones, service worker simples) | Dev | 27/11 |
+| 8 | Transformar o **esboço em PWA instalável** (manifest, ícones, service worker simples) — **feito em 05/12/2026** | Dev | 27/11 |
 | 9 | Proteger a branch `main` do GitHub (mudanças por pull request) e ligar os checks automáticos | Dev | 20/11 |
 | 10 | Mover o esboço para `prototipo/` e preparar o monorepo (`apps/web`, `apps/api`, `packages/shared`, `db`, `infra`) | Dev | 27/11 |
 | 11 | Criar o projeto e a chave da API no **Google AI Studio** (Gemini), com a conta do produto; guardar a chave no cofre de senhas | Produto | 27/11 |

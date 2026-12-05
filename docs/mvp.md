@@ -6,7 +6,7 @@
 
 | # | Decisão | Situação |
 |---|---|---|
-| D1 | Clínicas **médicas multiespecialidade**. Especialidades, profissionais, salas e unidades são **cadastrados por cada clínica**, sem quantidade fixa | revisada em 09/11/2026 |
+| D1 | Clínicas **multiespecialidade**, com médicos e **outros profissionais de saúde** (fisioterapia, psicologia, nutrição etc.). Especialidades, profissionais, salas e unidades são **cadastrados por cada clínica**, sem quantidade fixa | revisada em 05/12/2026 |
 | D2 | Produto para **várias clínicas**, começando por uma. Cada clínica configura as próprias regras (horários, procedimentos, políticas, pagamentos, permissões). O banco já nasce isolado por clínica (`clinica_id` + RLS); o MVP não tem cadastro self-service nem cobrança de assinatura | revisada em 09/11/2026 |
 | D3 | Só atendimento **particular** (convênio/TISS fica para depois) | mantida |
 | D4 | **Prontuário eletrônico** entra no MVP, com assinatura digital ICP-Brasil por **certificado em nuvem e token A3** | revisada em 10/11/2026 |
@@ -86,6 +86,8 @@ Substituir a agenda em papel/planilha, o prontuário em papel, o caixa manual e 
 ### 3.3 Profissionais, procedimentos e grade
 
 - Profissional = usuário + dados profissionais (conselho, número, UF, especialidades, RQE, cor na agenda).
+- **Conselho profissional** escolhido numa lista: CRM (Medicina), CREFITO (Fisioterapia e Terapia Ocupacional), CRP (Psicologia), CRN (Nutrição), CRO (Odontologia), COREN (Enfermagem), CRFa (Fonoaudiologia), CRF (Farmácia), CRBM (Biomedicina), CREF (Educação Física) ou outro, com a sigla digitada. O sistema sugere o conselho pela especialidade, e o registro aparece nos documentos como "CREFITO-SP 123456-F".
+- Na tela, o perfil se chama **Profissional de saúde**; as regras de prontuário valem para todos os profissionais, não só para médicos.
 - **Procedimento**: nome, tipo (consulta, retorno, exame, procedimento), **duração livre em minutos, editável**, preço particular, se exige sala específica, orientações de preparo (ex.: jejum, enviadas na confirmação), modelo de prontuário padrão (opcional).
 - Além de consultas, a clínica cadastra **exames e procedimentos diversos** (ex.: exames de sangue, fezes, urina, diabetes, exame de vista). O sistema vem sem procedimentos; cada clínica cria os seus.
 - **Vínculo profissional × procedimento**, com duração e preço opcionais que sobrescrevem o padrão.

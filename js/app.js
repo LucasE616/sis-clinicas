@@ -4,7 +4,7 @@
    A API em Node.js + PostgreSQL substitui esse armazenamento na próxima etapa (ver docs/arquitetura.md). */
 
 const KEY='sis-clinicas-v2';
-const ROLES={recepcao:'Recepção',medico:'Médico(a)',gestor:'Gestão'};
+const ROLES={recepcao:'Recepção',medico:'Profissional de saúde',gestor:'Gestão'};
 const VIEWS={inicio:['Início','home'],consulta:['Consulta','file'],agenda:['Agenda','cal'],whatsapp:['WhatsApp','wpp'],pagamentos:['Pagamentos','card'],pacientes:['Pacientes','users'],recados:['Recados','chat'],relatorios:['Relatórios','bars'],historico:['Histórico','shield'],config:['Configurações','gear'],tv:['Tela da TV','tv']};
 /* autorizações: o que cada perfil pode fazer (editável na aba Autorizações) */
 const PERMS=[
@@ -29,13 +29,17 @@ const PERFIS_PADRAO={
 const STATUS={agendado:['Marcado','neutral'],confirmado:['Confirmado','info'],chegou:['Chegou','warn'],em_atendimento:['Em consulta','accent'],atendido:['Atendido','ok'],faltou:['Faltou','bad'],cancelado:['Desmarcado','neutral']};
 const TIPOS_SERV={consulta:'Consulta',retorno:'Retorno',exame:'Exame',procedimento:'Procedimento'};
 const TIPOS_FORMA={dinheiro:'Dinheiro',pix:'PIX',debito:'Cartão de débito',credito:'Cartão de crédito',boleto:'Boleto',transferencia:'Transferência',outra:'Outra'};
+/* conselhos profissionais (registro de quem atende) */
+const CONSELHOS=[['CRM','Medicina'],['CREFITO','Fisioterapia e Terapia Ocupacional'],['CRP','Psicologia'],['CRN','Nutrição'],['CRO','Odontologia'],['COREN','Enfermagem'],['CRFa','Fonoaudiologia'],['CRF','Farmácia'],['CRBM','Biomedicina'],['CREF','Educação Física'],['OUTRO','Outro conselho']];
+const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+const SUGESTAO_CONSELHO=[[/fisio|terapia ocup/i,'CREFITO'],[/psic/i,'CRP'],[/nutri/i,'CRN'],[/odont|dent/i,'CRO'],[/enferm/i,'COREN'],[/fono/i,'CRFa'],[/biomed/i,'CRBM'],[/farm/i,'CRF'],[/educa..o f.sica|personal/i,'CREF']];
 const CERTS={nuvem:'Certificado em nuvem',a3:'Token A3',nenhum:'Ainda não tem'};
 const WA_FORMAS={wame:['Envio gratuito (wa.me)','O sistema abre o WhatsApp com o texto pronto; a pessoa toca em enviar. Sem caixa de entrada.'],oficial:['API oficial (Meta)','Envio automático, caixa de entrada e botões. Custo por mensagem de lembrete.'],naooficial:['API não oficial','Envio automático e caixa de entrada sem custo por mensagem. Pode levar ao bloqueio do número.']};
 const SEMANA=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 /* Amostra da CID-10. A tabela completa do DATASUS entra junto com o banco de dados. */
 const CID=[['J06.9','Infecção das vias aéreas superiores'],['J02.9','Faringite aguda'],['R50.9','Febre'],['I10','Hipertensão'],['R51','Dor de cabeça'],['E11.9','Diabetes tipo 2'],['M54.5','Dor lombar'],['L30.9','Dermatite'],['I49.9','Arritmia'],['Z00.0','Exame de rotina'],['H52.1','Miopia'],['D64.9','Anemia']];
-const MOTIVOS=['O paciente pediu','O médico não poderá atender','Marcado por engano'];
+const MOTIVOS=['O paciente pediu','O profissional não poderá atender','Marcado por engano'];
 /* modelos de prontuário do sistema (a clínica pode copiar e ajustar) */
 const MODELOS_SIS=[
   {id:'sis-geral',nome:'Consulta geral',espId:null,sistema:true,secoes:['Queixa principal','História da doença atual','Exame físico','Conduta e orientações']},
@@ -46,9 +50,9 @@ const DOCS={
   atestado:['Atestado',p=>`Atesto, para os devidos fins, que ${p.nome} esteve sob meus cuidados nesta data e necessita de ___ dia(s) de afastamento de suas atividades, a partir de ${dmy(hoje())}.`],
   exames:['Pedido de exames',p=>`Solicito para ${p.nome}:\n\n• `],
   receita:['Receita',()=>`Uso oral\n\n1. `],
-  declaracao:['Declaração de comparecimento',p=>`Declaro que ${p.nome} compareceu a esta clínica em ${dmy(hoje())} para atendimento médico.`]
+  declaracao:['Declaração de comparecimento',p=>`Declaro que ${p.nome} compareceu a esta clínica em ${dmy(hoje())} para atendimento de saúde.`]
 };
-const VARS_MSG='{paciente} {medico} {procedimento} {data} {hora} {preparo} {endereco} {clinica}';
+const VARS_MSG='{paciente} {profissional} {procedimento} {data} {hora} {preparo} {endereco} {clinica}';
 const ICONS={
   home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
@@ -121,14 +125,14 @@ const minAte=a=>difDias(hoje(),a.dia)*1440+a.t-now();
 function uiBase(){return {view:'inicio',dia:null,agProf:'todos',sheet:null,toast:null,conv:null,convAberta:false,rasc:{},recSel:'recepcao',recRasc:'',pacBusca:'',pacSel:null,editPac:false,cidBusca:'',adendo:'',histBusca:'',consulta:null,fim:null,
   cfgTab:'clinica',novoU:null,novoS:null,novoEsp:'',novaSala:'',novoCaixa:'',novaForma:'',horProf:null,novoBloq:null,modeloEd:null,authUser:null,imp:null,relPer:'hoje',
   setup:{clinica:'',nome:''},apagarArmado:false,erro:''};}
-const novoUForm=()=>({id:null,nome:'',role:'recepcao',espId:'',salaId:'',crm:'',cert:'nuvem'});
+const novoUForm=()=>({id:null,nome:'',role:'recepcao',espId:'',salaId:'',conselho:'CRM',conselhoOutro:'',uf:'',crm:'',cert:'nuvem'});
 const novoSForm=()=>({id:null,nome:'',tipo:'consulta',dur:'30',preco:'',preparo:''});
 function clinicaBase(nome){return {nome,endereco:'',fone:'',abre:480,fecha:1080,intervalo:30,
   politica:{prazoHoras:24,faltasN:2,faltasDias:90,acaoFaltas:'alerta',cobrarFalta:false,cobrarTardia:false,taxa:''},
   prontuario:{modo:'compartilhado'},
-  msgs:{confirmacao:'Olá, {paciente}! Sua consulta de {procedimento} com {medico} está marcada para {data}, às {hora}. {preparo} {endereco} {clinica}',
-    lembrete:'Olá, {paciente}! Lembrete: {procedimento} com {medico} em {data}, às {hora}. {preparo} Pode confirmar respondendo esta mensagem? {clinica}',
-    lembreteDias:1,pesquisa:true,pesquisaTexto:'Olá, {paciente}! Como foi seu atendimento com {medico}? De 0 a 10, quanto você recomendaria a {clinica}? Se quiser, deixe um comentário.'},
+  msgs:{confirmacao:'Olá, {paciente}! Sua consulta de {procedimento} com {profissional} está marcada para {data}, às {hora}. {preparo} {endereco} {clinica}',
+    lembrete:'Olá, {paciente}! Lembrete: {procedimento} com {profissional} em {data}, às {hora}. {preparo} Pode confirmar respondendo esta mensagem? {clinica}',
+    lembreteDias:1,pesquisa:true,pesquisaTexto:'Olá, {paciente}! Como foi seu atendimento com {profissional}? De 0 a 10, quanto você recomendaria a {clinica}? Se quiser, deixe um comentário.'},
   whatsapp:{forma:'wame',termo:null}};}
 function novo(){return {v:2,clinica:null,users:[],user:null,perfis:JSON.parse(JSON.stringify(PERFIS_PADRAO)),especialidades:[],salas:[],servicos:[],
   formas:[['dinheiro','Dinheiro',true],['pix','PIX',true],['debito','Cartão de débito',true],['credito','Cartão de crédito',true],['boleto','Boleto',false],['transferencia','Transferência',false]].map(([t,n,a])=>({id:uid('f'),tipo:t,nome:n,ativa:a,parcMax:t==='credito'?3:1})),
@@ -146,7 +150,7 @@ const front=()=>role()!=='medico';
 const profs=()=>S.users.filter(u=>u.role==='medico');
 const espNome=id=>(S.especialidades.find(e=>e.id===id)||{}).nome||'';
 const salaNome=id=>(S.salas.find(e=>e.id===id)||{}).nome||'';
-const papel=u=>u.role==='medico'?(espNome(u.espId)||'Médico(a)'):ROLES[u.role];
+const papel=u=>u.role==='medico'?(espNome(u.espId)||'Profissional de saúde'):ROLES[u.role];
 const getPac=id=>S.pacs.find(p=>p.id===id);
 const getAppt=id=>S.appts.find(a=>a.id===id);
 const getServ=id=>S.servicos.find(s=>s.id===id);
@@ -155,6 +159,7 @@ const formaNome=id=>(getForma(id)||{}).nome||'—';
 const pacNome=id=>{const p=getPac(id);return p?p.nome:'—';};
 const profNome=id=>{const p=getUser(id);return p?p.nome:'—';};
 const salaDe=id=>{const p=getUser(id);return (p&&salaNome(p.salaId))||'Consultório';};
+function registro(u){if(!u||!u.crm)return '';if(!u.conselho)return u.crm;const sig=u.conselho==='OUTRO'?(u.conselhoOutro||'Registro'):u.conselho;return `${sig}${u.uf?'-'+u.uf:''} ${u.crm}`;}
 const caixaNome=id=>(S.caixas.find(c=>c.id===id)||{}).nome||'Caixa';
 function can(p){const u=me();if(!u)return false;if(u.perms&&typeof u.perms[p]==='boolean')return u.perms[p];return !!(S.perfis[u.role]||{})[p];}
 const descMax=()=>{const u=me();return u.descMax!=null&&u.descMax!==''?+u.descMax:+((S.perfis[u.role]||{}).descMax||0);};
@@ -229,7 +234,7 @@ function abrirWa(fone,texto){if(semInternet()){toast('Sem internet: a mensagem f
 function convDoPac(pacId){let c=S.convs.find(x=>x.pac===pacId);if(!c){const p=getPac(pacId);c={id:uid('cv'),pac:pacId,fone:p.cel,ts:Date.now(),msgs:[]};S.convs.push(c);}return c;}
 function wpp(pacId,texto){const p=getPac(pacId);if(!p||!p.consWpp)return null;const c=convDoPac(pacId);c.fone=p.cel;c.msgs.push({tipo:'out',texto,hora:carimbo(),autor:me().nome});c.ts=Date.now();abrirWa(p.cel,texto);return c;}
 function preencher(tpl,a){const p=getPac(a.pac)||{nome:''},c=S.clinica;
-  const v={paciente:curto(p.nome),medico:profNome(a.prof),procedimento:a.proc,data:rotDia(a.dia).toLowerCase()+' ('+dm(a.dia)+')',hora:fmt(a.t),preparo:a.preparo?'Preparo: '+a.preparo+'.':'',endereco:c.endereco?'Endereço: '+c.endereco+'.':'',clinica:c.nome};
+  const v={paciente:curto(p.nome),profissional:profNome(a.prof),medico:profNome(a.prof),procedimento:a.proc,data:rotDia(a.dia).toLowerCase()+' ('+dm(a.dia)+')',hora:fmt(a.t),preparo:a.preparo?'Preparo: '+a.preparo+'.':'',endereco:c.endereco?'Endereço: '+c.endereco+'.':'',clinica:c.nome};
   return String(tpl||'').replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m).replace(/ {2,}/g,' ').replace(/ +([.,!?])/g,'$1').trim();}
 const lembretesPend=()=>{const n=+S.clinica.msgs.lembreteDias||0,alvo=somaDias(hoje(),n);return S.appts.filter(a=>a.dia===alvo&&(n>0||a.t>now())&&['agendado','confirmado'].includes(a.status)&&!a.lembrete&&(getPac(a.pac)||{}).consWpp).sort((a,b)=>a.t-b.t);};
 const rotLembrete=()=>{const n=+S.clinica.msgs.lembreteDias||0;return n===0?'de hoje':n===1?'de amanhã':`de daqui a ${n} dias`;};
@@ -267,7 +272,7 @@ function telaSetup(){
   return `<main class="entrada"><section class="card entrada-card"><div class="marca">${logo()} sis_Clinicas</div><div><h1>Vamos começar</h1><p class="muted" style="margin-top:6px">Primeiro acesso. Preencha os dados abaixo para criar a clínica.</p></div>
     <label class="field">Nome da clínica<input id="s-cli" value="${esc(u.clinica)}" data-in="setup" data-f="clinica" data-enter="setupOk" placeholder="Ex.: Clínica Bem Estar" autocomplete="organization"></label>
     <label class="field">Seu nome<input id="s-nome" value="${esc(u.nome)}" data-in="setup" data-f="nome" data-enter="setupOk" placeholder="Nome e sobrenome" autocomplete="name"></label>
-    <p class="muted small">Você entra como <b>Gestão</b>. Depois, em Configurações, cadastre especialidades, salas, médicos, horários e serviços.</p>
+    <p class="muted small">Você entra como <b>Gestão</b>. Depois, em Configurações, cadastre especialidades, salas, profissionais, horários e serviços.</p>
     ${S.ui.erro?`<p class="err">${esc(S.ui.erro)}</p>`:''}
     <button type="button" class="btn primary big full" data-act="setupOk">Começar</button>
     <p class="muted small">Esboço sem servidor: os dados ficam salvos só neste navegador.</p></section></main>`;
@@ -317,8 +322,8 @@ function linha(a,o){
 function passos(){
   const temMed=profs().length>0,temServ=S.servicos.length>0;
   if(temMed&&temServ)return '';
-  if(!can('config.gerenciar'))return `<div class="note info"><span>Para marcar consultas, a gestão precisa cadastrar ${!temMed&&!temServ?'os médicos e os serviços':!temMed?'os médicos':'os serviços'} em Configurações.</span></div>`;
-  const f=[[S.especialidades.length>0&&S.salas.length>0,'Cadastrar especialidades e salas','clinica'],[temMed,'Cadastrar os médicos','equipe'],[temMed,'Revisar o horário de cada médico','horarios'],[temServ,'Cadastrar serviços, exames e valores','servicos'],[S.users.some(u=>u.role==='recepcao'),'Cadastrar a recepção (opcional)','equipe'],[!!S.clinica.endereco,'Informar o endereço da clínica (opcional)','clinica']];
+  if(!can('config.gerenciar'))return `<div class="note info"><span>Para marcar consultas, a gestão precisa cadastrar ${!temMed&&!temServ?'os profissionais e os serviços':!temMed?'os profissionais':'os serviços'} em Configurações.</span></div>`;
+  const f=[[S.especialidades.length>0&&S.salas.length>0,'Cadastrar especialidades e salas','clinica'],[temMed,'Cadastrar os profissionais de saúde','equipe'],[temMed,'Revisar o horário de cada profissional','horarios'],[temServ,'Cadastrar serviços, exames e valores','servicos'],[S.users.some(u=>u.role==='recepcao'),'Cadastrar a recepção (opcional)','equipe'],[!!S.clinica.endereco,'Informar o endereço da clínica (opcional)','clinica']];
   return `<section class="card"><h2>Primeiros passos</h2><p class="muted">Antes de marcar a primeira consulta:</p><div class="list">${f.map(([ok,t,tab])=>`<div class="item"><span class="pill ${ok?'ok':'neutral'}">${ok?'Feito':'A fazer'}</span><b style="flex:1 1 200px">${t}</b>${ok?'':`<button type="button" class="btn sm soft" data-act="cfg" data-v="${tab}">Fazer agora</button>`}</div>`).join('')}</div></section>`;
 }
 const trocar=()=>`<button type="button" class="btn sm so-cel" data-act="sair">Trocar de usuário</button>`;
@@ -343,7 +348,7 @@ function inicioRecepcao(){
   h+=`<div class="cols"><div class="a"><section class="card"><h2>Chegando hoje <button type="button" class="link" data-act="nav" data-v="agenda">Ver agenda completa</button></h2>${ch?'<p class="muted small">Quando o paciente chegar, toque em <b>Chegou</b>.</p>':''}<div class="list">${chegando.map(a=>{const atraso=now()-a.t;
       return linha(a,{extra:atraso>15?`<span class="pill bad">${atraso} min atrasado</span>`:'',acao:ch?`<button type="button" class="btn primary" data-act="chegou" data-id="${a.id}">${ic('login')} Chegou</button>${atraso>15?`<button type="button" class="btn sm" data-act="faltou" data-id="${a.id}">Faltou</button>`:''}`:pill(a.status)});}).join('')||'<p class="muted">Ninguém marcado para o resto do dia.</p>'}</div></section></div>
     <div class="b"><section class="card"><h2>Sala de espera <span class="pill warn">${espera.length}</span></h2><div class="list">${espera.map(a=>{const w=Math.max(0,now()-a.chegou);const c=contaDe(a);const deve=c&&faltaConta(c)>0&&can('pagamento.receber');
-      return linha(a,{sub:`${curto(profNome(a.prof))} · esperando ${w} min`,acao:deve?`<button type="button" class="btn sm soft" data-act="receber" data-id="${c.id}">Receber</button>`:`<span class="pill ${w>=30?'bad':'warn'}">${w} min</span>`});}).join('')||'<p class="muted">Sala vazia.</p>'}</div><p class="muted small">Quem chama o paciente é o médico, pelo sistema. O nome aparece na TV.</p></section>
+      return linha(a,{sub:`${curto(profNome(a.prof))} · esperando ${w} min`,acao:deve?`<button type="button" class="btn sm soft" data-act="receber" data-id="${c.id}">Receber</button>`:`<span class="pill ${w>=30?'bad':'warn'}">${w} min</span>`});}).join('')||'<p class="muted">Sala vazia.</p>'}</div><p class="muted small">Quem chama o paciente é o profissional, pelo sistema. O nome aparece na TV.</p></section>
     ${consulta.length?`<section class="card"><h2>Em consulta</h2><div class="list">${consulta.map(a=>linha(a,{sub:salaDe(a.prof)+' · '+curto(profNome(a.prof))})).join('')}</div></section>`:''}</div></div>`;
   return h;
 }
@@ -379,10 +384,10 @@ function inicioGestor(){
 /* ---------- Agenda ---------- */
 function vAgenda(){
   const d=S.ui.dia,lst=profs();let pf=S.ui.agProf;if(pf!=='todos'&&!getUser(pf))pf=S.ui.agProf='todos';
-  let h=head('Agenda',pf==='todos'?'Escolha um médico para ver os horários livres. Toque num paciente para ver as opções.':'Toque num horário livre para marcar. Toque num paciente para ver as opções.',can('agenda.marcar')?`<button type="button" class="btn primary" data-act="agendar">${ic('plus')} Marcar consulta</button>`:'');
+  let h=head('Agenda',pf==='todos'?'Escolha um profissional para ver os horários livres. Toque num paciente para ver as opções.':'Toque num horário livre para marcar. Toque num paciente para ver as opções.',can('agenda.marcar')?`<button type="button" class="btn primary" data-act="agendar">${ic('plus')} Marcar consulta</button>`:'');
   if(!lst.length)return h+passos();
   h+=`<div class="chips scroll-x" role="group" aria-label="Dia">${diasAgenda().map(x=>`<button type="button" class="chip" data-act="dia" data-v="${x}" aria-pressed="${d===x}">${rotDia(x)}</button>`).join('')}</div>`;
-  h+=`<div class="chips" role="group" aria-label="Médico"><button type="button" class="chip" data-act="agProf" data-v="todos" aria-pressed="${pf==='todos'}">Todos</button>${lst.map(p=>`<button type="button" class="chip" data-act="agProf" data-v="${p.id}" aria-pressed="${pf===p.id}"><span class="av">${iniciais(p.nome)}</span>${esc(curto(p.nome))}</button>`).join('')}</div>`;
+  h+=`<div class="chips" role="group" aria-label="Profissional"><button type="button" class="chip" data-act="agProf" data-v="todos" aria-pressed="${pf==='todos'}">Todos</button>${lst.map(p=>`<button type="button" class="chip" data-act="agProf" data-v="${p.id}" aria-pressed="${pf===p.id}"><span class="av">${iniciais(p.nome)}</span>${esc(curto(p.nome))}</button>`).join('')}</div>`;
   let lista='';const ehHoje=d===hoje(),n=now(),st=S.clinica.intervalo;
   const agora=ehHoje?`<div class="nowline">Agora · ${fmt(n)}</div>`:'';
   if(pf==='todos'){
@@ -397,7 +402,7 @@ function vAgenda(){
     const as=S.appts.filter(a=>a.dia===d&&a.prof===pf&&a.status!=='cancelado');let pos=false;
     const dentro=(ini,fim)=>as.filter(a=>a.t>=ini&&a.t<fim).sort((x,y)=>x.t-y.t).map(a=>linha(a,{sub:a.proc+(a.encaixe?' · encaixe':'')+' · '+durTxt(a.dur)})).join('');
     const hd=hDia(pf,d);
-    if(!hd||!hd.on){lista+=`<div class="note neutral"><span>${esc(curto(profNome(pf)))} não atende neste dia. O horário de cada médico fica em Configurações → Horários.</span></div>`+dentro(0,1440);}
+    if(!hd||!hd.on){lista+=`<div class="note neutral"><span>${esc(curto(profNome(pf)))} não atende neste dia. O horário de cada profissional fica em Configurações → Horários.</span></div>`+dentro(0,1440);}
     else{
       const bl=blocosDia(pf,d);
       lista+=dentro(0,hd.ini);
@@ -530,7 +535,7 @@ function ficha(p){
   if(nf)h+=`<div class="note ${nf>=+S.clinica.politica.faltasN?'bad':'warn'}"><span>${plural(nf,'falta ou desmarcação tardia','faltas ou desmarcações tardias')} nos últimos ${S.clinica.politica.faltasDias} dias.</span></div>`;
   h+=`<div class="cols"><div class="a"><section class="card"><h2>Próximas consultas</h2><div class="list">${prox.map(a=>linha(a,{sub:quando(a.dia,a.t)+' · '+curto(profNome(a.prof))})).join('')||'<p class="muted">Nenhuma consulta marcada.</p>'}</div></section>`;
   if(role()==='medico')h+=histPac(p,null);
-  else h+=`<section class="card"><h2>Prontuário</h2><p class="muted">${ic('lock',16)} Só os médicos veem o prontuário. É uma regra de sigilo.</p></section>`;
+  else h+=`<section class="card"><h2>Prontuário</h2><p class="muted">${ic('lock',16)} Só os profissionais de saúde veem o prontuário. É uma regra de sigilo.</p></section>`;
   const fi=(f,l,ph,extra)=>`<label class="field">${l}<input id="f-${f}" value="${esc(p[f])}" data-in="pacF" data-f="${f}"${ph?` placeholder="${ph}"`:''}>${extra||''}</label>`;
   h+=`</div><div class="b"><section class="card"><h2>Dados ${front()?`<button type="button" class="link" data-act="editPac">${S.ui.editPac?'Pronto':'Editar'}</button>`:''}</h2>${S.ui.editPac?fi('nome','Nome completo')+fi('nasc','Data de nascimento','dd/mm/aaaa')+fi('cel','Celular','(11) 90000-0000')+fi('cpf','CPF','000.000.000-00',p.cpf?(cpfOk?'<span class="hint" style="color:var(--ok-fg)">CPF válido</span>':'<span class="err">CPF com erro. Confira os números.</span>'):'')+fi('email','E-mail')+fi('alergias','Alergias','Ex.: dipirona')
       :`<dl class="summary" style="font-size:16px"><dt>Nascimento</dt><dd>${esc(p.nasc||'Não informado')}</dd><dt>Celular</dt><dd>${esc(p.cel)}</dd><dt>CPF</dt><dd>${esc(p.cpf||'Não informado')}</dd><dt>E-mail</dt><dd>${esc(p.email||'Não informado')}</dd><dt>Alergias</dt><dd>${esc(p.alergias||'Nenhuma informada')}</dd></dl>`}</section>
@@ -574,12 +579,12 @@ function vRel(){
   let h=head('Relatórios','Números calculados na hora. A lista final de relatórios ainda está em estudo.',`<button type="button" class="btn sm" data-act="relCsv">Baixar atendimentos (CSV)</button>`);
   h+=`<div class="chips">${Object.entries(PERIODOS).map(([k,l])=>`<button type="button" class="chip" data-act="relPer" data-v="${k}" aria-pressed="${S.ui.relPer===k}">${l}</button>`).join('')}</div>`;
   h+=`<div class="stats"><div class="stat"><span>Atendimentos</span><b class="big-num">${atend.length}</b></div><div class="stat"><span>Faturamento</span><b class="big-num" style="font-size:28px">${brl(fat)}</b></div><div class="stat"><span>Ticket médio</span><b class="big-num" style="font-size:28px">${atend.length?brl(Math.round(fat/atend.length)):'—'}</b></div><div class="stat"><span>Faltas</span><b class="big-num">${pct(faltas.length,faltas.length+atend.length)}</b></div><div class="stat"><span>Satisfação (NPS)</span><b class="big-num">${nps==null?'—':nps}</b></div></div>`;
-  h+=`<section class="card"><h2>Por médico</h2>${tbl(['Médico','Atendidos','Faltas','Desmarcados','Recebido'],porProf)}</section>`;
+  h+=`<section class="card"><h2>Por profissional</h2>${tbl(['Profissional','Atendidos','Faltas','Desmarcados','Recebido'],porProf)}</section>`;
   h+=`<div class="cols"><section class="card a" style="flex:1 1 320px"><h2>Especialidades</h2>${tbl(['Especialidade','Atendimentos','Faturamento'],Object.entries(esp).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[k,v.n,brl(v.f)]))}</section>
     <section class="card b"><h2>Procedimentos mais feitos</h2>${tbl(['Procedimento','Quantidade'],Object.entries(proc).sort((a,b)=>b[1]-a[1]).slice(0,8))}</section></div>`;
   h+=`<div class="cols"><section class="card a" style="flex:1 1 320px"><h2>Faltas e cancelamentos</h2><dl class="summary"><dt>Faltas</dt><dd>${faltas.length}</dd><dt>Desmarcações</dt><dd>${canc.length}</dd><dt>Desmarcações tardias</dt><dd>${canc.filter(a=>a.tardia).length}</dd>${Object.entries(mot).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></section>
     <section class="card b"><h2>Formas de pagamento</h2>${Object.keys(formas).length?`<dl class="summary">${Object.entries(formas).map(([k,v])=>`<dt>${esc(k)}</dt><dd class="num">${brl(v)}</dd>`).join('')}</dl>`:'<p class="muted">Sem pagamentos no período.</p>'}</section></div>`;
-  h+=`<section class="card"><h2>Satisfação</h2>${pq.length?`<p style="font-size:18px">NPS <b>${nps}</b> · ${plural(pq.length,'resposta','respostas')} · ${prom} promotores (9–10), ${det} detratores (0–6).</p>${tbl(['Médico','Respostas','Nota média'],notaProf)}${pq.filter(q=>q.comentario).slice(-5).reverse().map(q=>`<div class="note neutral" style="font-weight:500"><span>“${esc(q.comentario)}” · nota ${q.nota}</span></div>`).join('')}`:'<p class="muted">Nenhuma resposta no período. As respostas são registradas na tela do WhatsApp.</p>'}</section>`;
+  h+=`<section class="card"><h2>Satisfação</h2>${pq.length?`<p style="font-size:18px">NPS <b>${nps}</b> · ${plural(pq.length,'resposta','respostas')} · ${prom} promotores (9–10), ${det} detratores (0–6).</p>${tbl(['Profissional','Respostas','Nota média'],notaProf)}${pq.filter(q=>q.comentario).slice(-5).reverse().map(q=>`<div class="note neutral" style="font-weight:500"><span>“${esc(q.comentario)}” · nota ${q.nota}</span></div>`).join('')}`:'<p class="muted">Nenhuma resposta no período. As respostas são registradas na tela do WhatsApp.</p>'}</section>`;
   h+=`<section class="card"><h2>Confirmações e pendências</h2><p><b>${ativos.filter(a=>['confirmado','chegou','em_atendimento','atendido'].includes(a.status)).length}</b> de ${ativos.filter(a=>a.status!=='cancelado').length} consultas do período foram confirmadas ou atendidas. ${S.regs.filter(r=>r.status==='rascunho').length} consulta(s) ainda não finalizada(s).</p></section>`;
   return h;
 }
@@ -615,10 +620,10 @@ function cfgClinica(){
 const tIn=(id,v,ch,data,dis)=>`<input id="${id}" type="time" step="${S.clinica.intervalo*60}" value="${fmt(v)}" data-ch="${ch}" ${data}${dis?' disabled':''}>`;
 function cfgHorarios(){
   const c=S.clinica,lst=profs();let pid=S.ui.horProf;if(!getUser(pid)||getUser(pid).role!=='medico')pid=S.ui.horProf=lst[0]?lst[0].id:null;
-  let h=`<section class="card"><h2>Horário de funcionamento da clínica</h2><div class="grid2"><label class="field">Abre às${tIn('hc-abre',c.abre,'cfgHora','data-f="abre"')}</label><label class="field">Fecha às${tIn('hc-fecha',c.fecha,'cfgHora','data-f="fecha"')}</label><label class="field">Intervalo da agenda<select id="hc-int" class="inp" data-ch="cfgInt">${[10,15,20,30,60].map(n=>`<option value="${n}"${c.intervalo===n?' selected':''}>${n} min</option>`).join('')}</select></label></div><p class="muted small">O horário da clínica é o padrão de cada médico novo. O intervalo define de quanto em quanto tempo aparecem os horários livres.</p></section>`;
-  if(!lst.length)return h+`<section class="card"><h2>Horário de cada médico</h2><p class="muted">Cadastre os médicos em Equipe para definir o horário de cada um.</p></section>`;
+  let h=`<section class="card"><h2>Horário de funcionamento da clínica</h2><div class="grid2"><label class="field">Abre às${tIn('hc-abre',c.abre,'cfgHora','data-f="abre"')}</label><label class="field">Fecha às${tIn('hc-fecha',c.fecha,'cfgHora','data-f="fecha"')}</label><label class="field">Intervalo da agenda<select id="hc-int" class="inp" data-ch="cfgInt">${[10,15,20,30,60].map(n=>`<option value="${n}"${c.intervalo===n?' selected':''}>${n} min</option>`).join('')}</select></label></div><p class="muted small">O horário da clínica é o padrão de cada profissional novo. O intervalo define de quanto em quanto tempo aparecem os horários livres.</p></section>`;
+  if(!lst.length)return h+`<section class="card"><h2>Horário de cada profissional</h2><p class="muted">Cadastre os profissionais de saúde em Equipe para definir o horário de cada um.</p></section>`;
   const u=getUser(pid),nb=S.ui.novoBloq||(S.ui.novoBloq={dia:hoje(),ini:'12:00',fim:'13:00',motivo:''});
-  h+=`<section class="card"><h2>Horário de cada médico</h2><div class="chips">${lst.map(p=>`<button type="button" class="chip" data-act="horProf" data-v="${p.id}" aria-pressed="${p.id===pid}"><span class="av">${iniciais(p.nome)}</span>${esc(curto(p.nome))}</button>`).join('')}</div>
+  h+=`<section class="card"><h2>Horário de cada profissional</h2><div class="chips">${lst.map(p=>`<button type="button" class="chip" data-act="horProf" data-v="${p.id}" aria-pressed="${p.id===pid}"><span class="av">${iniciais(p.nome)}</span>${esc(curto(p.nome))}</button>`).join('')}</div>
     <div class="tbl"><table class="hor" style="min-width:600px"><thead><tr><th>Dia</th><th>Atende</th><th>Início</th><th>Fim</th><th>Almoço de</th><th>até</th></tr></thead><tbody>${[1,2,3,4,5,6,0].map(w=>{const x=u.horario[w],d=`data-w="${w}"`;return `<tr><td><b>${SEMANA[w]}</b></td><td><input id="hp-on-${w}" type="checkbox" class="chk" ${x.on?'checked':''} data-ch="horOn" ${d} aria-label="Atende ${SEMANA[w]}"></td><td>${tIn('hp-ini-'+w,x.ini,'horT',d+' data-f="ini"',!x.on)}</td><td>${tIn('hp-fim-'+w,x.fim,'horT',d+' data-f="fim"',!x.on)}</td><td>${tIn('hp-ai-'+w,x.almIni,'horT',d+' data-f="almIni"',!x.on)}</td><td>${tIn('hp-af-'+w,x.almFim,'horT',d+' data-f="almFim"',!x.on)}</td></tr>`;}).join('')}</tbody></table></div><p class="muted small">Para não ter almoço num dia, deixe o início e o fim do almoço iguais.</p></section>`;
   const bl=S.bloqs.filter(b=>b.prof===pid&&b.dia>=hoje()).sort((a,b)=>a.dia.localeCompare(b.dia)||a.ini-b.ini);
   h+=`<section class="card"><h2>Bloqueios de ${esc(curto(u.nome))} <span class="hint">férias, congresso, reunião</span></h2>${bl.length?`<div class="list">${bl.map(b=>`<div class="item"><span class="when" style="font-size:16px">${dm(b.dia)}</span><div class="who" style="flex:1"><b>${esc(b.motivo||'Bloqueio')}</b><span class="sub">${fmt(b.ini)} às ${fmt(b.fim)}</span></div><button type="button" class="link" data-act="remBloq" data-id="${b.id}">Remover</button></div>`).join('')}</div>`:'<p class="muted">Nenhum bloqueio futuro.</p>'}
@@ -628,20 +633,21 @@ function cfgHorarios(){
 function cfgEquipe(){
   const n=S.ui.novoU||(S.ui.novoU=novoUForm()),ed=!!n.id;
   const sel=(id,f,lista,vazio)=>`<select id="${id}" class="inp" data-ch="nuSel" data-f="${f}"><option value="">${vazio}</option>${lista.map(x=>`<option value="${x.id}"${n[f]===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`;
-  return `<section class="card"><h2>Equipe <span class="pill neutral">${S.users.length}</span></h2><div class="list">${S.users.map(u=>`<div class="item"><span class="av">${iniciais(u.nome)}</span><div class="who" style="flex:1 1 220px"><b>${esc(u.nome)}${u.id===S.user?' (você)':''}</b><span class="sub">${esc(papel(u))}${u.role==='medico'?' · '+esc(salaNome(u.salaId)||'sem sala')+(u.crm?' · '+esc(u.crm):'')+' · '+esc(CERTS[u.cert||'nenhum']):''}</span></div><span class="pill ${u.role==='gestor'?'accent':u.role==='medico'?'info':'neutral'}">${ROLES[u.role]}</span><button type="button" class="link" data-act="editU" data-id="${u.id}">Editar</button>${u.id===S.user?'':`<button type="button" class="link" data-act="remU" data-id="${u.id}">Remover</button>`}</div>`).join('')}</div>
+  return `<section class="card"><h2>Equipe <span class="pill neutral">${S.users.length}</span></h2><div class="list">${S.users.map(u=>`<div class="item"><span class="av">${iniciais(u.nome)}</span><div class="who" style="flex:1 1 220px"><b>${esc(u.nome)}${u.id===S.user?' (você)':''}</b><span class="sub">${esc(papel(u))}${u.role==='medico'?' · '+esc(salaNome(u.salaId)||'sem sala')+(registro(u)?' · '+esc(registro(u)):'')+' · '+esc(CERTS[u.cert||'nenhum']):''}</span></div><span class="pill ${u.role==='gestor'?'accent':u.role==='medico'?'info':'neutral'}">${ROLES[u.role]}</span><button type="button" class="link" data-act="editU" data-id="${u.id}">Editar</button>${u.id===S.user?'':`<button type="button" class="link" data-act="remU" data-id="${u.id}">Remover</button>`}</div>`).join('')}</div>
     <div class="cfg-form"><h2>${ed?'Editar '+esc(n.nome):'Adicionar pessoa'}</h2><label class="field">Nome completo<input id="nu-nome" value="${esc(n.nome)}" data-in="novoU" data-f="nome" placeholder="Ex.: Dra. Ana Lima"></label>
     <div class="field">Perfil<div class="chips">${Object.entries(ROLES).map(([k,l])=>`<button type="button" class="chip" data-act="novoRole" data-v="${k}" aria-pressed="${n.role===k}"${ed&&n.id===S.user?' disabled':''}>${l}</button>`).join('')}</div></div>
-    ${n.role==='medico'?`<div class="grid2"><label class="field">Especialidade${sel('nu-esp','espId',S.especialidades,'Escolha')}</label><label class="field">Sala${sel('nu-sala','salaId',S.salas,'Escolha')}</label><label class="field">CRM<input id="nu-crm" value="${esc(n.crm)}" data-in="novoU" data-f="crm" placeholder="CRM-SP 000000"></label></div>
-      <div class="field">Certificado digital<div class="chips">${Object.entries(CERTS).map(([k,l])=>`<button type="button" class="chip" data-act="novoCert" data-v="${k}" aria-pressed="${n.cert===k}">${l}</button>`).join('')}</div><span class="hint">Com token A3, o médico instala o assinador no PC dele (chega com o servidor).</span></div>
+    ${n.role==='medico'?`<div class="grid2"><label class="field">Especialidade${sel('nu-esp','espId',S.especialidades,'Escolha')}</label><label class="field">Sala${sel('nu-sala','salaId',S.salas,'Escolha')}</label></div>
+      <div class="grid2"><label class="field">Conselho profissional<select id="nu-cons" class="inp" data-ch="nuSel" data-f="conselho">${CONSELHOS.map(([k,l])=>`<option value="${k}"${n.conselho===k?' selected':''}>${k==='OUTRO'?l:k+' · '+l}</option>`).join('')}</select></label>${n.conselho==='OUTRO'?`<label class="field">Sigla do conselho<input id="nu-cons-o" value="${esc(n.conselhoOutro)}" data-in="novoU" data-f="conselhoOutro" placeholder="Ex.: CRTR"></label>`:''}<label class="field">UF<select id="nu-uf" class="inp" data-ch="nuSel" data-f="uf"><option value="">—</option>${UFS.map(x=>`<option${n.uf===x?' selected':''}>${x}</option>`).join('')}</select></label><label class="field">Número do registro<input id="nu-crm" value="${esc(n.crm)}" data-in="novoU" data-f="crm" placeholder="Ex.: 123456-F"></label></div>
+      <div class="field">Certificado digital<div class="chips">${Object.entries(CERTS).map(([k,l])=>`<button type="button" class="chip" data-act="novoCert" data-v="${k}" aria-pressed="${n.cert===k}">${l}</button>`).join('')}</div><span class="hint">Com token A3, o profissional instala o assinador no PC dele (chega com o servidor).</span></div>
       ${!S.especialidades.length||!S.salas.length?'<p class="muted small">Cadastre especialidades e salas na aba Clínica para escolher aqui.</p>':''}`:''}
-    ${erroCfg()}<div class="chips"><button type="button" class="btn primary" data-act="addU">${ed?ic('check')+' Salvar':ic('userplus')+' Adicionar'}</button>${ed?'<button type="button" class="btn" data-act="cancelU">Cancelar</button>':''}</div><p class="muted small">O horário de cada médico é ajustado na aba Horários; o que cada pessoa pode fazer, na aba Autorizações.</p></div></section>`;
+    ${erroCfg()}<div class="chips"><button type="button" class="btn primary" data-act="addU">${ed?ic('check')+' Salvar':ic('userplus')+' Adicionar'}</button>${ed?'<button type="button" class="btn" data-act="cancelU">Cancelar</button>':''}</div><p class="muted small">O horário de cada profissional é ajustado na aba Horários; o que cada pessoa pode fazer, na aba Autorizações.</p></div></section>`;
 }
 function cfgAuth(){
   const P=S.perfis;let uid2=S.ui.authUser;if(!getUser(uid2))uid2=S.ui.authUser=S.users[0].id;const u=getUser(uid2);
   const chk=(r,k)=>{const lock=r==='gestor'&&k==='config.gerenciar';return `<input id="pp-${r}-${k.replace('.','-')}" type="checkbox" class="chk" ${P[r][k]?'checked':''}${lock?' disabled title="A gestão sempre gerencia as configurações"':''} data-ch="permPerfil" data-r="${r}" data-p="${k}" aria-label="${ROLES[r]}: ${esc(k)}">`;};
   let h=`<section class="card"><h2>Por perfil</h2><p class="muted">O que cada perfil pode fazer. Vale para todas as pessoas do perfil, exceto as exceções abaixo.</p><div class="tbl"><table style="min-width:560px"><thead><tr><th>Ação</th>${Object.values(ROLES).map(l=>`<th class="num">${l}</th>`).join('')}</tr></thead><tbody>${PERMS.map(([k,l])=>`<tr><td>${esc(l)}</td>${Object.keys(ROLES).map(r=>`<td class="num">${chk(r,k)}</td>`).join('')}</tr>`).join('')}
     <tr><td>Desconto máximo (%)</td>${Object.keys(ROLES).map(r=>`<td class="num"><input id="pd-${r}" class="inp num-in" inputmode="numeric" value="${esc(P[r].descMax)}" data-in="descPerfil" data-r="${r}" aria-label="Desconto máximo ${ROLES[r]}"></td>`).join('')}</tr>
-    <tr><td>Ler e escrever prontuário</td><td class="num">—</td><td class="num">${ic('check',16)}</td><td class="num">—</td></tr></tbody></table></div><p class="muted small">${ic('lock',14)} Prontuário: só médicos, sempre. É regra de sigilo e não pode ser alterada.</p></section>`;
+    <tr><td>Ler e escrever prontuário</td><td class="num">—</td><td class="num">${ic('check',16)}</td><td class="num">—</td></tr></tbody></table></div><p class="muted small">${ic('lock',14)} Prontuário: só profissionais de saúde, sempre. É regra de sigilo e não pode ser alterada.</p></section>`;
   const ov=u.perms||{};
   h+=`<section class="card"><h2>Exceções por pessoa</h2><div class="chips">${S.users.map(x=>`<button type="button" class="chip" data-act="authUser" data-v="${x.id}" aria-pressed="${x.id===uid2}">${esc(curto(x.nome))}${x.perms&&Object.keys(x.perms).length||x.descMax!=null&&x.descMax!==''?' •':''}</button>`).join('')}</div>
     <p class="muted">${esc(u.nome)} · perfil ${ROLES[u.role]}. Escolha "Do perfil" para seguir a regra do perfil.</p>
@@ -674,8 +680,8 @@ function cfgFaltas(){
 }
 function cfgProntuario(){
   const md=S.ui.modeloEd,modo=S.clinica.prontuario.modo;
-  let h=`<section class="card"><h2>Quem lê o prontuário</h2><div class="pick">${[['compartilhado','Compartilhado','Todos os médicos da clínica leem o prontuário do paciente'],['autor','Só do autor','Cada médico lê apenas os próprios registros']].map(([k,l,s])=>`<button type="button" class="opt" data-act="prontModo" data-v="${k}" aria-pressed="${modo===k}"><span><b>${l}</b><span class="s">${s}</span></span></button>`).join('')}</div><p class="muted small">Nos dois casos, o médico pode marcar um registro como <b>sigiloso</b>: só ele lê o conteúdo.</p></section>`;
-  h+=`<section class="card"><h2>Modelos de prontuário</h2><p class="muted">Os modelos do sistema servem para qualquer clínica. Copie e ajuste para criar os da sua clínica. O modelo de uma especialidade é usado automaticamente pelos médicos dela.</p><div class="list">${todosModelos().map(m=>`<div class="item"><div class="who" style="flex:1 1 220px"><b>${esc(m.nome)}</b><span class="sub">${m.sistema?'Padrão do sistema':m.espId?esc(espNome(m.espId)):'Da clínica'} · ${m.secoes.map(esc).join(' · ')}</span></div><button type="button" class="link" data-act="modCopiar" data-id="${m.id}">Copiar</button>${m.sistema?'':`<button type="button" class="link" data-act="modEditar" data-id="${m.id}">Editar</button><button type="button" class="link" data-act="modRem" data-id="${m.id}">Remover</button>`}</div>`).join('')}</div>
+  let h=`<section class="card"><h2>Quem lê o prontuário</h2><div class="pick">${[['compartilhado','Compartilhado','Todos os profissionais de saúde da clínica leem o prontuário do paciente'],['autor','Só do autor','Cada profissional lê apenas os próprios registros']].map(([k,l,s])=>`<button type="button" class="opt" data-act="prontModo" data-v="${k}" aria-pressed="${modo===k}"><span><b>${l}</b><span class="s">${s}</span></span></button>`).join('')}</div><p class="muted small">Nos dois casos, o profissional pode marcar um registro como <b>sigiloso</b>: só ele lê o conteúdo.</p></section>`;
+  h+=`<section class="card"><h2>Modelos de prontuário</h2><p class="muted">Os modelos do sistema servem para qualquer clínica. Copie e ajuste para criar os da sua clínica. O modelo de uma especialidade é usado automaticamente pelos profissionais dela.</p><div class="list">${todosModelos().map(m=>`<div class="item"><div class="who" style="flex:1 1 220px"><b>${esc(m.nome)}</b><span class="sub">${m.sistema?'Padrão do sistema':m.espId?esc(espNome(m.espId)):'Da clínica'} · ${m.secoes.map(esc).join(' · ')}</span></div><button type="button" class="link" data-act="modCopiar" data-id="${m.id}">Copiar</button>${m.sistema?'':`<button type="button" class="link" data-act="modEditar" data-id="${m.id}">Editar</button><button type="button" class="link" data-act="modRem" data-id="${m.id}">Remover</button>`}</div>`).join('')}</div>
     ${md?`<div class="cfg-form"><h2>${md.id?'Editar modelo':'Novo modelo'}</h2><div class="grid2"><label class="field">Nome<input id="md-nome" value="${esc(md.nome)}" data-in="mdF"></label><label class="field">Especialidade<select id="md-esp" class="inp" data-ch="mdEsp"><option value="">Nenhuma (geral)</option>${S.especialidades.map(e=>`<option value="${e.id}"${md.espId===e.id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select></label></div>
       <div class="field">Seções <span class="hint">cada seção vira um campo de texto na consulta; sinais vitais e CID já vêm em todos</span>${md.secoes.map((s,i)=>`<div class="row-add"><input id="md-s-${i}" class="inp" value="${esc(s)}" data-in="mdSec" data-i="${i}" aria-label="Seção ${i+1}"><button type="button" class="btn sm" data-act="mdSecRem" data-i="${i}" aria-label="Tirar seção">${ic('x',16)}</button></div>`).join('')}<div><button type="button" class="btn sm soft" data-act="mdSecAdd">${ic('plus',16)} Seção</button></div></div>
       ${erroCfg()}<div class="chips"><button type="button" class="btn primary" data-act="mdSalvar">${ic('check')} Salvar modelo</button><button type="button" class="btn" data-act="mdCancelar">Cancelar</button></div></div>`:`<div><button type="button" class="btn soft" data-act="modNovo">${ic('plus')} Novo modelo</button></div>`}</section>`;
@@ -731,21 +737,21 @@ function shAgendar(m){
       :`<div class="search">${ic('search',22)}<label class="sr" for="w-busca">Nome ou telefone</label><input id="w-busca" type="search" value="${esc(m.busca||'')}" data-in="wiz" data-f="busca" placeholder="Digite o nome ou o telefone"></div>${l.length?`<div class="pick">${l.map(p=>`<button type="button" class="opt" data-act="wizPac" data-id="${p.id}"><span class="av">${iniciais(p.nome)}</span><span><b>${esc(p.nome)}</b><span class="s">${idTxt(p)}${esc(p.cel)}</span></span></button>`).join('')}</div>`:q.length>=2?'<p class="muted">Nenhum paciente com esse nome.</p>':'<p class="muted">Digite pelo menos 2 letras.</p>'}<button type="button" class="btn soft" data-act="wizNovo" data-v="1">${ic('userplus')} É um paciente novo</button>`);
   }
   if(step==='prof'){
-    return sh(titulo,`Passo ${m.i+1} de ${m.steps.length}: com qual médico?`)+bar+`<div class="pick">${profs().map(p=>{const nx=proximoLivre(p.id,durWiz(m));return `<button type="button" class="opt" data-act="wizProf" data-v="${p.id}" aria-pressed="${m.prof===p.id}"><span class="av">${iniciais(p.nome)}</span><span><b>${esc(p.nome)}</b><span class="s">${esc(espNome(p.espId)||'Médico(a)')}${nx?' · próximo livre: '+quando(nx.d,nx.t).toLowerCase():' · sem horário livre em 14 dias'}</span></span></button>`;}).join('')}</div>
+    return sh(titulo,`Passo ${m.i+1} de ${m.steps.length}: com qual profissional?`)+bar+`<div class="pick">${profs().map(p=>{const nx=proximoLivre(p.id,durWiz(m));return `<button type="button" class="opt" data-act="wizProf" data-v="${p.id}" aria-pressed="${m.prof===p.id}"><span class="av">${iniciais(p.nome)}</span><span><b>${esc(p.nome)}</b><span class="s">${esc(espNome(p.espId)||'Profissional de saúde')}${nx?' · próximo livre: '+quando(nx.d,nx.t).toLowerCase():' · sem horário livre em 14 dias'}</span></span></button>`;}).join('')}</div>
       ${m.prof?servChips(m):''}
       <div class="chips">${back}<button type="button" class="btn primary" data-act="wizProx"${m.prof?'':' disabled'}>Continuar</button></div>`;
   }
   if(step==='quando'){
     const hs=horarios(m.prof,m.d,durWiz(m));const vis=m.todos?hs:hs.filter(x=>x.livre);const hd=hDia(m.prof,m.d);
     return sh(titulo,`Passo ${m.i+1} de ${m.steps.length}: qual dia e horário? ${esc(profNome(m.prof))}`)+bar+`<div class="chips scroll-x">${diasAgenda().map(x=>{const o=hDia(m.prof,x);return `<button type="button" class="chip" data-act="wizDia" data-v="${x}" aria-pressed="${m.d===x}"${o&&o.on?'':' disabled'}>${rotDia(x)}</button>`;}).join('')}</div>
-      ${!hd||!hd.on?'<p class="muted">O médico não atende neste dia.</p>':vis.length?`<div class="times">${vis.map(x=>`<button type="button" class="${x.livre?'':'busy'}" data-act="wizHora" data-v="${x.t}">${fmt(x.t)}</button>`).join('')}</div>`:'<p class="muted">Nenhum horário livre neste dia. Escolha outro dia.</p>'}
+      ${!hd||!hd.on?'<p class="muted">O profissional não atende neste dia.</p>':vis.length?`<div class="times">${vis.map(x=>`<button type="button" class="${x.livre?'':'busy'}" data-act="wizHora" data-v="${x.t}">${fmt(x.t)}</button>`).join('')}</div>`:'<p class="muted">Nenhum horário livre neste dia. Escolha outro dia.</p>'}
       ${m.remarcar||!can('agenda.encaixe')?'':`<button type="button" class="link" data-act="wizTodos">${m.todos?'Mostrar só horários livres':'Precisa encaixar? Mostrar horários ocupados também'}</button>`}<div class="chips">${back}</div>`;
   }
   const p=m.pac?getPac(m.pac):null,serv=getServ(m.serv),dur=durWiz(m),cg=conflitoGrade(m.prof,m.d,m.t,dur),ca=conflitoAgenda(m.prof,m.d,m.t,dur,m.remarcar);
   const nomeP=p?p.nome:m.nome;const semWpp=p&&!p.consWpp;const nf=p?faltasRecentes(p.id):0,pol=S.clinica.politica;
   const limite=!m.remarcar&&nf>=+pol.faltasN,trava=limite&&pol.acaoFaltas==='gestao'&&!can('config.gerenciar');
   const dv=p?devendo(p.id):0;
-  return sh(titulo,`Passo ${m.i+1} de ${m.steps.length}: confira e confirme`)+bar+`<dl class="summary"><dt>Paciente</dt><dd>${esc(nomeP)}</dd><dt>Médico</dt><dd>${esc(profNome(m.prof))}</dd><dt>Quando</dt><dd>${rotLongo(m.d)}, ${fmt(m.t)}</dd>${m.remarcar?'':`<dt>Tipo</dt><dd>${esc(serv?serv.nome:'—')} · ${durTxt(dur)}${serv&&serv.preco?' · '+brl(serv.preco):' · sem custo'}</dd>${serv&&serv.preparo?`<dt>Preparo</dt><dd>${esc(serv.preparo)}</dd>`:''}`}</dl>
+  return sh(titulo,`Passo ${m.i+1} de ${m.steps.length}: confira e confirme`)+bar+`<dl class="summary"><dt>Paciente</dt><dd>${esc(nomeP)}</dd><dt>Profissional</dt><dd>${esc(profNome(m.prof))}</dd><dt>Quando</dt><dd>${rotLongo(m.d)}, ${fmt(m.t)}</dd>${m.remarcar?'':`<dt>Tipo</dt><dd>${esc(serv?serv.nome:'—')} · ${durTxt(dur)}${serv&&serv.preco?' · '+brl(serv.preco):' · sem custo'}</dd>${serv&&serv.preparo?`<dt>Preparo</dt><dd>${esc(serv.preparo)}</dd>`:''}`}</dl>
     ${!m.remarcar&&!m.steps.includes('prof')?servChips(m):''}
     ${limite?`<div class="note ${trava?'bad':'warn'}"><span>${esc(curto(nomeP))} tem ${plural(nf,'falta ou desmarcação tardia','faltas ou desmarcações tardias')} nos últimos ${pol.faltasDias} dias.${trava?' Pela política da clínica, só a gestão pode marcar.':''}</span></div>`:''}
     ${dv>0?`<div class="note warn"><span>Este paciente tem ${brl(dv)} para pagar.</span></div>`:''}
@@ -771,7 +777,7 @@ function shAppt(m){
   let main='';
   if(['agendado','confirmado'].includes(a.status)&&ehHoje&&ch)main=`<button type="button" class="btn primary big full" data-act="chegou" data-id="${a.id}">${ic('login',22)} Paciente chegou</button>`;
   else if(a.status==='chegou'&&own)main=`<button type="button" class="btn primary big full" data-act="chamar" data-id="${a.id}">${ic('speaker',22)} Chamar paciente</button>`;
-  else if(a.status==='chegou'&&front())main=deve&&rc?`<button type="button" class="btn primary big full" data-act="receber" data-id="${c.id}">Receber ${brl(faltaConta(c))}</button>`:`<div class="note warn"><span>Na sala de espera há ${Math.max(0,now()-a.chegou)} min. O médico chama pelo sistema.</span></div>`;
+  else if(a.status==='chegou'&&front())main=deve&&rc?`<button type="button" class="btn primary big full" data-act="receber" data-id="${c.id}">Receber ${brl(faltaConta(c))}</button>`:`<div class="note warn"><span>Na sala de espera há ${Math.max(0,now()-a.chegou)} min. O profissional chama pelo sistema.</span></div>`;
   else if(a.status==='em_atendimento'&&own)main=`<button type="button" class="btn primary big full" data-act="abrirConsulta" data-id="${a.id}">Abrir a consulta</button>`;
   else if(a.status==='atendido'&&deve&&rc)main=`<button type="button" class="btn primary big full" data-act="receber" data-id="${c.id}">Receber ${brl(faltaConta(c))}</button>`;
   else if(a.status==='atendido'&&own)main=`<button type="button" class="btn big full" data-act="abrirConsulta" data-id="${a.id}">Ver a consulta</button>`;
@@ -819,7 +825,7 @@ function shCaixa(m){
 }
 const certTxt=()=>{const c=me().cert;return c==='a3'?'Token A3: no sistema real, o assinador instalado neste PC pede o PIN do token.':c==='nuvem'?'Certificado em nuvem: no sistema real, você confirma no app do celular uma vez por turno.':'Sem certificado cadastrado: o documento é travado, mas não assinado.';};
 function shDoc(m){
-  return sh(DOCS[m.tipo][0],'Confira o texto. Você pode alterar antes de emitir.')+`<label class="field"><span class="sr">Texto</span><textarea id="d-txt" rows="7" data-in="docTxt">${esc(m.texto)}</textarea></label><p class="muted small">Emitido por ${esc(me().nome)}${me().crm?' ('+esc(me().crm)+')':''}. ${certTxt()} (simulação)</p>
+  return sh(DOCS[m.tipo][0],'Confira o texto. Você pode alterar antes de emitir.')+`<label class="field"><span class="sr">Texto</span><textarea id="d-txt" rows="7" data-in="docTxt">${esc(m.texto)}</textarea></label><p class="muted small">Emitido por ${esc(me().nome)}${registro(me())?' ('+esc(registro(me()))+')':''}. ${certTxt()} (simulação)</p>
     <div class="chips">${getPac(minhaConsulta().pac).consWpp?`<button type="button" class="btn primary big" style="flex:1" data-act="docOk" data-v="1">${ic('wpp',22)} Emitir e enviar pelo WhatsApp</button>`:''}<button type="button" class="btn big" data-act="docOk" data-v="0">Só emitir</button></div>`;
 }
 function shFinalizar(){
@@ -886,7 +892,7 @@ const csvCel=v=>{v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"
 const go=v=>{S.ui.view=v;S.ui.sheet=null;};
 function novoPacObj(o){return Object.assign({id:uid('p'),nome:'',nasc:'',cel:'',cpf:'',email:'',alergias:'',meds:'',problemas:'',consWpp:true,consDados:true},o);}
 function wiz(o){
-  if(!profs().length||!S.servicos.length){toast('Antes, a gestão precisa cadastrar médicos e serviços em Configurações.','err');return;}
+  if(!profs().length||!S.servicos.length){toast('Antes, a gestão precisa cadastrar profissionais e serviços em Configurações.','err');return;}
   const base={type:'agendar',i:0,pac:null,busca:'',novo:!S.pacs.length,nome:'',cel:'',prof:null,serv:S.servicos[0].id,d:S.ui.dia||hoje(),t:null,todos:false,wpp:true,remarcar:null,erro:''};
   const m=Object.assign(base,o);
   m.steps=m.remarcar?['quando','ok']:(m.t!=null?(m.pac?['ok']:['pac','ok']):(m.pac?['prof','quando','ok']:['pac','prof','quando','ok']));
@@ -917,7 +923,7 @@ const ACT={
   cfg:x=>{go('config');S.ui.cfgTab=x.v;S.ui.erro='';},
   cfgTab:x=>{S.ui.cfgTab=x.v;S.ui.erro='';S.ui.modeloEd=null;},
   addEsp:()=>{const n=S.ui.novoEsp.trim();if(n.length<3){S.ui.erro='Escreva o nome da especialidade.';return;}if(S.especialidades.some(e=>e.nome.toLowerCase()===n.toLowerCase())){S.ui.erro='Essa especialidade já existe.';return;}S.especialidades.push({id:uid('e'),nome:n});S.ui.novoEsp='';S.ui.erro='';log('Cadastrou a especialidade '+n);},
-  remEsp:x=>{const e=S.especialidades.find(z=>z.id===x.id);if(S.users.some(u=>u.espId===x.id)){toast('Há médicos com essa especialidade. Mude o cadastro deles antes.','err');return;}S.especialidades=S.especialidades.filter(z=>z.id!==x.id);S.modelos.forEach(m=>{if(m.espId===x.id)m.espId=null;});log('Removeu a especialidade '+e.nome);toast('Especialidade removida.');},
+  remEsp:x=>{const e=S.especialidades.find(z=>z.id===x.id);if(S.users.some(u=>u.espId===x.id)){toast('Há profissionais com essa especialidade. Mude o cadastro deles antes.','err');return;}S.especialidades=S.especialidades.filter(z=>z.id!==x.id);S.modelos.forEach(m=>{if(m.espId===x.id)m.espId=null;});log('Removeu a especialidade '+e.nome);toast('Especialidade removida.');},
   addSala:()=>{const n=S.ui.novaSala.trim();if(n.length<2){S.ui.erro='Escreva o nome da sala.';return;}S.salas.push({id:uid('sl'),nome:n});S.ui.novaSala='';S.ui.erro='';log('Cadastrou a sala '+n);},
   remSala:x=>{const s=S.salas.find(z=>z.id===x.id);S.salas=S.salas.filter(z=>z.id!==x.id);S.users.forEach(u=>{if(u.salaId===x.id)u.salaId='';});log('Removeu a sala '+s.nome);toast('Sala removida.');},
   /* horários */
@@ -929,19 +935,21 @@ const ACT={
   bloqDia:()=>{const u=getUser(S.ui.horProf),h=u.horario[dataDe(S.ui.novoBloq.dia).getDay()];S.ui.novoBloq.ini=fmt(h.on?h.ini:0);S.ui.novoBloq.fim=fmt(h.on?h.fim:1439);},
   remBloq:x=>{S.bloqs=S.bloqs.filter(b=>b.id!==x.id);log('Removeu um bloqueio de agenda');toast('Bloqueio removido.');},
   /* equipe */
-  editU:x=>{const u=getUser(x.id);S.ui.novoU={id:u.id,nome:u.nome,role:u.role,espId:u.espId||'',salaId:u.salaId||'',crm:u.crm||'',cert:u.cert||'nenhum'};S.ui.erro='';},
+  editU:x=>{const u=getUser(x.id);S.ui.novoU={id:u.id,nome:u.nome,role:u.role,espId:u.espId||'',salaId:u.salaId||'',conselho:u.conselho||'CRM',conselhoOutro:u.conselhoOutro||'',uf:u.uf||'',crm:u.crm||'',cert:u.cert||'nenhum'};S.ui.erro='';},
   cancelU:()=>{S.ui.novoU=novoUForm();S.ui.erro='';},
   novoRole:x=>{S.ui.novoU.role=x.v;},
   novoCert:x=>{S.ui.novoU.cert=x.v;},
   addU:()=>{const n=S.ui.novoU,nome=n.nome.trim();if(nome.length<3){S.ui.erro='Escreva o nome completo.';return;}
     const med=n.role==='medico';
+    if(med&&n.conselho==='OUTRO'&&n.crm.trim()&&n.conselhoOutro.trim().length<2){S.ui.erro='Escreva a sigla do conselho.';return;}
+    const reg=med?{conselho:n.conselho,conselhoOutro:n.conselho==='OUTRO'?n.conselhoOutro.trim():'',uf:n.uf,crm:n.crm.trim()}:{conselho:'',conselhoOutro:'',uf:'',crm:''};
     if(n.id){const u=getUser(n.id);if(u.role==='gestor'&&n.role!=='gestor'&&S.users.filter(z=>z.role==='gestor').length<=1){S.ui.erro='A clínica precisa de pelo menos uma pessoa na gestão.';return;}
-      if(u.role==='medico'&&!med&&S.appts.some(a=>a.prof===u.id&&['agendado','confirmado','chegou','em_atendimento'].includes(a.status))){S.ui.erro=u.nome+' tem consultas marcadas como médico.';return;}
-      Object.assign(u,{nome,role:n.role,espId:med?n.espId:'',salaId:med?n.salaId:'',crm:med?n.crm.trim():'',cert:med?n.cert:'nenhum'});if(med&&!u.horario)u.horario=horarioPadrao();
+      if(u.role==='medico'&&!med&&S.appts.some(a=>a.prof===u.id&&['agendado','confirmado','chegou','em_atendimento'].includes(a.status))){S.ui.erro=u.nome+' tem consultas marcadas como profissional.';return;}
+      Object.assign(u,{nome,role:n.role,espId:med?n.espId:'',salaId:med?n.salaId:'',cert:med?n.cert:'nenhum'},reg);if(med&&!u.horario)u.horario=horarioPadrao();
       log(`Atualizou o cadastro de ${nome}`);S.ui.novoU=novoUForm();S.ui.erro='';toast('Cadastro atualizado.');return;}
-    const u={id:uid('u'),nome,role:n.role,espId:med?n.espId:'',salaId:med?n.salaId:'',crm:med?n.crm.trim():'',cert:med?n.cert:'nenhum',perms:{},descMax:null};
+    const u=Object.assign({id:uid('u'),nome,role:n.role,espId:med?n.espId:'',salaId:med?n.salaId:'',cert:med?n.cert:'nenhum',perms:{},descMax:null},reg);
     if(med)u.horario=horarioPadrao();
-    S.users.push(u);log(`Adicionou ${nome} (${ROLES[u.role]})`);S.ui.novoU=Object.assign(novoUForm(),{role:n.role});S.ui.erro='';toast(nome+' foi adicionado(a) à equipe.'+(med?' Confira o horário na aba Horários.':''));},
+    S.users.push(u);log(`Adicionou ${nome} (${ROLES[u.role]})`);S.ui.novoU=Object.assign(novoUForm(),{role:n.role,conselho:n.conselho,uf:n.uf});S.ui.erro='';toast(nome+' foi adicionado(a) à equipe.'+(med?' Confira o horário na aba Horários.':''));},
   remU:x=>{const u=getUser(x.id);if(!u||u.id===S.user)return;
     if(u.role==='gestor'&&S.users.filter(z=>z.role==='gestor').length<=1){toast('A clínica precisa de pelo menos uma pessoa na gestão.','err');return;}
     if(S.appts.some(a=>a.prof===u.id&&['agendado','confirmado','chegou','em_atendimento'].includes(a.status))){toast(u.nome+' tem consultas marcadas. Desmarque ou mude antes de remover.','err');return;}
@@ -1050,7 +1058,7 @@ const ACT={
   doc:x=>{const a=minhaConsulta();S.ui.sheet={type:'doc',tipo:x.v,texto:DOCS[x.v][1](getPac(a.pac))};},
   docOk:x=>{const m=S.ui.sheet,a=minhaConsulta(),r=regDe(a,true);const dc={tipo:m.tipo,texto:m.texto,hora:carimbo(),enviado:false};r.docs.push(dc);
     log(`Emitiu ${DOCS[m.tipo][0].toLowerCase()} de ${pacNome(a.pac)}`);
-    if(x.v==='1'){const c=wpp(a.pac,`${DOCS[m.tipo][0]} — ${profNome(a.prof)}${me().crm?' ('+me().crm+')':''}\n\n${m.texto}\n\n${S.clinica.nome}`);dc.enviado=!!c;
+    if(x.v==='1'){const c=wpp(a.pac,`${DOCS[m.tipo][0]} — ${profNome(a.prof)}${registro(me())?' ('+registro(me())+')':''}\n\n${m.texto}\n\n${S.clinica.nome}`);dc.enviado=!!c;
       S.ui.sheet=null;toast(c?'Documento emitido. WhatsApp aberto com o texto.':'Documento emitido. O paciente não autorizou WhatsApp: entregue impresso.',c?'ok':'err');return;}
     S.ui.sheet=null;toast('Documento emitido.');},
   finalizar:()=>{S.ui.sheet={type:'finalizar'};},
@@ -1104,7 +1112,7 @@ const ACT={
   /* relatórios */
   relPer:x=>{S.ui.relPer=x.v;},
   relCsv:()=>{const [ini,fim]=periodo();const as=S.appts.filter(a=>a.dia>=ini&&a.dia<=fim&&!(a.status==='cancelado'&&a.motivo==='Horário mudado')).sort((a,b)=>a.dia.localeCompare(b.dia)||a.t-b.t);
-    const linhas=[['data','hora','paciente','medico','especialidade','procedimento','situacao','valor']].concat(as.map(a=>[dmy(a.dia),fmt(a.t),pacNome(a.pac),profNome(a.prof),espNome((getUser(a.prof)||{}).espId),a.proc,STATUS[a.status][0],a.preco?c2t(a.preco):'']));
+    const linhas=[['data','hora','paciente','profissional','especialidade','procedimento','situacao','valor']].concat(as.map(a=>[dmy(a.dia),fmt(a.t),pacNome(a.pac),profNome(a.prof),espNome((getUser(a.prof)||{}).espId),a.proc,STATUS[a.status][0],a.preco?c2t(a.preco):'']));
     baixar(`atendimentos-${ini}-a-${fim}.csv`,'﻿'+linhas.map(l=>l.map(csvCel).join(';')).join('\n'),'text/csv;charset=utf-8');},
   /* recados */
   recSel:x=>{S.ui.recSel=x.v;S.ui._fundo=true;if(x.v.startsWith('dm:')){const d=S.chat.dms[dmKey(S.user,x.v.slice(3))];if(d&&d.nl)d.nl[S.user]=0;}else S.chat.canais[x.v].nl=0;},
@@ -1159,7 +1167,7 @@ const CH={
     if(novo.almFim<novo.almIni){toast('O fim do almoço precisa ser depois do início.','err');return;}
     if(novo.almFim>novo.almIni&&(novo.almIni<novo.ini||novo.almFim>novo.fim)){toast('O almoço precisa ficar dentro do horário de atendimento.','err');return;}
     x[f]=t;log(`Mudou o horário de ${u.nome} (${SEMANA[el.dataset.w]})`);},
-  nuSel:(v,el)=>{S.ui.novoU[el.dataset.f]=v;},
+  nuSel:(v,el)=>{const n=S.ui.novoU;n[el.dataset.f]=v;if(el.dataset.f==='espId'){const e=espNome(v),s=SUGESTAO_CONSELHO.find(([re])=>re.test(e));n.conselho=s?s[1]:'CRM';}},
   permPerfil:(v,el)=>{const r=el.dataset.r,p=el.dataset.p;if(r==='gestor'&&p==='config.gerenciar')return;S.perfis[r][p]=el.checked;log(`Autorização "${PERMS.find(x=>x[0]===p)[1]}" ${el.checked?'dada':'retirada'} para o perfil ${ROLES[r]}`);},
   permUser:(v,el)=>{const u=getUser(S.ui.authUser),p=el.dataset.p;if(u.id===S.user&&p==='config.gerenciar'&&v==='nao'){toast('Você não pode tirar de si mesmo o acesso às configurações.','err');return;}
     u.perms=u.perms||{};if(v==='perfil')delete u.perms[p];else u.perms[p]=v==='sim';log(`Exceção de autorização para ${u.nome}: "${PERMS.find(x=>x[0]===p)[1]}" → ${v==='perfil'?'do perfil':v==='sim'?'permitir':'negar'}`);},
